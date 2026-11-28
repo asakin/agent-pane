@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/spf13/cobra"
 )
@@ -95,6 +96,10 @@ func NewCmdRefreshShims() *cobra.Command {
 // an agent turned on or off in config.json gets or loses its shim. It does
 // nothing where no install has made the folder.
 func refreshInstalledShims() {
+	// One at a time, each reading config.json afresh, so the last refresh
+	// applies the latest file and an older one cannot undo it.
+	refreshShimsMu.Lock()
+	defer refreshShimsMu.Unlock()
 	l := currentLayout()
 	dir := filepath.Join(l.dataDir, "shims")
 	if !isRegularFile(l.binary) || !isDir(dir) {
@@ -105,28 +110,64 @@ func refreshInstalledShims() {
 	}
 }
 
-// RunShim runs exec-agent for the enabled definition whose command is the
-// name this program was started as, when one is, and reports whether it did.
+var refreshShimsMu sync.Mutex
+
+// RunShim runs exec-agent for the definition the name this program was
+// started as is a shim for, when there is one, and reports whether it did.
 // A shim is a link to the binary named after an agent's command.
 func RunShim(argv0 string, args []string) (int, bool) {
 	name := shimName(runtime.GOOS, argv0)
 	if name == "agent-pane" || name == "" {
 		return 0, false
 	}
-	for _, agent := range definitions() {
-		if agent.Enabled && agent.Command == name {
-			return execAgent(agent, args, os.Stderr), true
-		}
+	if agent, ok := shimAgent(runtime.GOOS, definitions(), name); ok {
+		return execAgent(agent, args, os.Stderr), true
 	}
 	return 0, false
 }
 
 func shimName(goos, argv0 string) string {
 	name := filepath.Base(argv0)
-	if goos == "windows" {
-		name = strings.TrimSuffix(strings.TrimSuffix(name, ".exe"), ".EXE")
+	if goos == "windows" && strings.EqualFold(filepath.Ext(name), ".exe") {
+		name = name[:len(name)-len(".exe")]
 	}
 	return name
+}
+
+// shimBase is the name of command's shim without the .exe a Windows shim
+// adds: on Windows command without a program extension, so "codex.exe" and
+// "codex.cmd" get the shim "codex.exe", which typing "codex" runs first.
+func shimBase(goos, command string) string {
+	if goos == "windows" {
+		if ext := strings.ToLower(filepath.Ext(command)); slices.Contains([]string{".com", ".exe", ".bat", ".cmd"}, ext) {
+			return command[:len(command)-len(ext)]
+		}
+	}
+	return command
+}
+
+// hasShim reports whether agent gets a shim: enabled, with an adapter, and a
+// bare command name other than agent-pane's own.
+func hasShim(goos string, agent Agent) bool {
+	return agent.Enabled && agent.Pane != nil && !strings.ContainsAny(agent.Command, `/\`) && shimBase(goos, agent.Command) != "agent-pane"
+}
+
+// shimAgent is the definition the shim name runs: the first that has a shim
+// under that name, so it is the one that made it, else the first enabled one
+// with that command, for a shim not yet removed.
+func shimAgent(goos string, agents []Agent, name string) (Agent, bool) {
+	same := func(a, b string) bool { return a == b || goos == "windows" && strings.EqualFold(a, b) }
+	for _, agent := range agents {
+		if hasShim(goos, agent) && same(shimBase(goos, agent.Command), name) {
+			return agent, true
+		}
+	}
+	for _, agent := range agents {
+		if agent.Enabled && same(shimBase(goos, agent.Command), name) {
+			return agent, true
+		}
+	}
+	return Agent{}, false
 }
 
 // definitions is the agent catalog without looking any command up, which
@@ -173,12 +214,12 @@ func execAgent(agent Agent, args []string, stderr io.Writer) int {
 }
 
 // agentInvocation is the command line and environment exec-agent runs:
-// agent's command found on env's PATH without the shims folder, then the
+// agent's command found on env's PATH (see agentLookupPATH), then the
 // adapter's args when env is a pane tab's and no yield condition holds,
 // then args. ok is false when the command is not found.
 func agentInvocation(agent Agent, args, env []string, data, home string) (argv, outEnv []string, ok bool) {
 	shims := filepath.Join(data, "shims")
-	lookEnv := []string{"PATH=" + withoutPathEntry(runtime.GOOS, envValueFold(env, "PATH"), shims), "PATHEXT=" + envValueFold(env, "PATHEXT")}
+	lookEnv := []string{"PATH=" + agentLookupPATH(runtime.GOOS, envValueFold(env, "PATH"), shims), "PATHEXT=" + envValueFold(env, "PATHEXT")}
 	bin, ok := resolveCommand(agent.Dir, agent.Command, lookEnv)
 	if !ok {
 		return nil, nil, false
@@ -329,27 +370,108 @@ func expandPath(path string, env []string, home string) string {
 
 // tomlHasTopKey reports whether the TOML file at path sets key before its
 // first table header. It reads bare and quoted keys, which is all a top-level
-// assignment of a plain key can be.
+// assignment of a plain key can be, and steps over strings, comments, arrays
+// and inline tables, so a value's lines are never taken for a key or a header.
 func tomlHasTopKey(path, key string) bool {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return false
 	}
-	for _, line := range strings.Split(string(data), "\n") {
-		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, "[") {
-			return false
-		}
-		name, _, ok := strings.Cut(line, "=")
-		if !ok {
-			continue
-		}
-		name = strings.TrimSpace(name)
-		if name == key || name == `"`+key+`"` || name == "'"+key+"'" {
-			return true
+	s := string(data)
+	depth := 0    // brackets and braces open in the current value
+	start := true // at the start of a key/value pair or a header
+	for i := 0; i < len(s); {
+		switch c := s[i]; {
+		case c == '\n':
+			start = depth == 0
+			i++
+		case c == ' ' || c == '\t' || c == '\r':
+			i++
+		case c == '#':
+			for i < len(s) && s[i] != '\n' {
+				i++
+			}
+		case start:
+			if c == '[' {
+				return false
+			}
+			start = false
+			end := tomlKeyEnd(s, i)
+			if end < 0 {
+				return false
+			}
+			name := strings.TrimSpace(s[i:end])
+			if name == key || name == `"`+key+`"` || name == "'"+key+"'" {
+				return true
+			}
+			i = end + 1
+		case c == '"' || c == '\'':
+			i = tomlStringEnd(s, i)
+		case c == '[' || c == '{':
+			depth++
+			i++
+		case c == ']' || c == '}':
+			if depth > 0 {
+				depth--
+			}
+			i++
+		default:
+			i++
 		}
 	}
 	return false
+}
+
+// tomlKeyEnd is the index of the = that ends the key starting at s[i], or -1
+// when the line has none.
+func tomlKeyEnd(s string, i int) int {
+	for i < len(s) {
+		switch s[i] {
+		case '=':
+			return i
+		case '\n':
+			return -1
+		case '"', '\'':
+			i = tomlStringEnd(s, i)
+		default:
+			i++
+		}
+	}
+	return -1
+}
+
+// tomlStringEnd is the index just past the string that opens at s[i]: basic
+// or literal, on one line or multiline.
+func tomlStringEnd(s string, i int) int {
+	q := s[i]
+	if triple := strings.Repeat(string(q), 3); strings.HasPrefix(s[i:], triple) {
+		for j := i + 3; j < len(s); j++ {
+			if q == '"' && s[j] == '\\' {
+				j++
+				continue
+			}
+			if strings.HasPrefix(s[j:], triple) {
+				// Up to two more quotes belong to the string.
+				end := j + 3
+				for n := 0; n < 2 && end < len(s) && s[end] == q; n++ {
+					end++
+				}
+				return end
+			}
+		}
+		return len(s)
+	}
+	for j := i + 1; j < len(s); j++ {
+		switch {
+		case q == '"' && s[j] == '\\':
+			j++
+		case s[j] == q:
+			return j + 1
+		case s[j] == '\n':
+			return j
+		}
+	}
+	return len(s)
 }
 
 // withoutPathEntry is list without the entries that name dir.
@@ -361,6 +483,29 @@ func withoutPathEntry(goos, list, dir string) string {
 	var out []string
 	for _, entry := range splitPathList(goos, list) {
 		if entry != "" && samePath(goos, entry, dir) {
+			continue
+		}
+		out = append(out, entry)
+	}
+	return strings.Join(out, sep)
+}
+
+// agentLookupPATH is list as exec-agent searches it for an agent's command:
+// without the shims folder under any spelling or link to it, so a shim never
+// finds itself, and without relative entries, which the pane tab's working
+// folder would decide, so a repository cannot stand in for the agent.
+func agentLookupPATH(goos, list, shims string) string {
+	sep := string(os.PathListSeparator)
+	if goos == "windows" {
+		sep = ";"
+	}
+	shimsInfo, _ := os.Stat(shims)
+	var out []string
+	for _, entry := range splitPathList(goos, list) {
+		if entry == "" || !filepath.IsAbs(entry) || samePath(goos, entry, shims) {
+			continue
+		}
+		if info, err := os.Stat(entry); err == nil && shimsInfo != nil && os.SameFile(info, shimsInfo) {
 			continue
 		}
 		out = append(out, entry)
@@ -400,14 +545,14 @@ func withShimsFirst(goos string, env []string, dir string) []string {
 func shimNames(goos string, agents []Agent) []string {
 	var out []string
 	for _, agent := range agents {
-		if !agent.Enabled || agent.Pane == nil || agent.Command == "agent-pane" || strings.ContainsAny(agent.Command, `/\`) {
+		if !hasShim(goos, agent) {
 			continue
 		}
-		name := agent.Command
+		name := shimBase(goos, agent.Command)
 		if goos == "windows" {
 			name += ".exe"
 		}
-		if !slices.Contains(out, name) {
+		if !slices.ContainsFunc(out, func(n string) bool { return n == name || goos == "windows" && strings.EqualFold(n, name) }) {
 			out = append(out, name)
 		}
 	}
@@ -416,8 +561,9 @@ func shimNames(goos string, agents []Agent) []string {
 }
 
 // syncShims makes dir hold exactly the shims for agents, each a symlink to
-// binary, or on Windows a hard link (a copy when linking fails). It reports
-// whether it changed anything.
+// binary, or on Windows a hard link (a copy when linking fails). A Windows
+// shim still running is moved aside, and removed by a later sync once it has
+// exited. It reports whether it changed anything.
 func syncShims(dir, binary, goos string, agents []Agent) (bool, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return false, err
@@ -429,8 +575,12 @@ func syncShims(dir, binary, goos string, agents []Agent) (bool, error) {
 	}
 	changed := false
 	for _, entry := range entries {
+		if oldCopy.MatchString(entry.Name()) {
+			os.Remove(filepath.Join(dir, entry.Name()))
+			continue
+		}
 		if !slices.Contains(want, entry.Name()) {
-			if err := os.RemoveAll(filepath.Join(dir, entry.Name())); err != nil {
+			if err := removeShim(goos, filepath.Join(dir, entry.Name())); err != nil {
 				return changed, err
 			}
 			changed = true
@@ -441,7 +591,7 @@ func syncShims(dir, binary, goos string, agents []Agent) (bool, error) {
 		if shimPointsAt(goos, path, binary) {
 			continue
 		}
-		if err := os.RemoveAll(path); err != nil {
+		if err := removeShim(goos, path); err != nil {
 			return changed, err
 		}
 		if err := makeShim(goos, path, binary); err != nil {
@@ -450,6 +600,16 @@ func syncShims(dir, binary, goos string, agents []Agent) (bool, error) {
 		changed = true
 	}
 	return changed, nil
+}
+
+// removeShim removes path, or on Windows, where a running program's file
+// cannot be deleted, moves it aside when it cannot.
+func removeShim(goos, path string) error {
+	err := os.RemoveAll(path)
+	if err != nil && goos == "windows" {
+		_, err = moveAside(path)
+	}
+	return err
 }
 
 func makeShim(goos, path, binary string) error {
@@ -500,7 +660,7 @@ func checkShims(dir, binary, goos string, agents []Agent) string {
 		return err.Error()
 	}
 	for _, entry := range entries {
-		if !slices.Contains(want, entry.Name()) {
+		if !slices.Contains(want, entry.Name()) && !oldCopy.MatchString(entry.Name()) {
 			return fmt.Sprintf("%s is not a shim for an enabled agent", filepath.Join(dir, entry.Name()))
 		}
 	}

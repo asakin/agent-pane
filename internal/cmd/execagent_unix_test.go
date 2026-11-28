@@ -132,6 +132,29 @@ func TestAgentInvocationSkipsShims(t *testing.T) {
 	if _, _, ok := agentInvocation(agent, nil, []string{"PATH=" + shims}, data, ""); ok {
 		t.Fatal("found the shim itself")
 	}
+
+	// A link to the shims folder is the shims folder.
+	alias := filepath.Join(t.TempDir(), "alias")
+	if err := os.Symlink(shims, alias); err != nil {
+		t.Fatal(err)
+	}
+	argv, _, ok = agentInvocation(agent, nil, []string{"PATH=" + alias + ":" + bin}, data, "")
+	if !ok || argv[0] != filepath.Join(bin, "pi") {
+		t.Fatalf("argv %q, want the pi after the shims folder's alias", argv)
+	}
+}
+
+// A relative PATH entry is the pane tab's working folder, which a repository
+// controls, so it never supplies the agent.
+func TestAgentInvocationSkipsRelativePath(t *testing.T) {
+	data := paneData(t)
+	bin := fakeAgentBin(t, "claude")
+	t.Chdir(fakeAgentBin(t, "claude"))
+	agent := Agent{ID: "claude", Command: "claude"}
+	argv, _, ok := agentInvocation(agent, nil, []string{"PATH=.:bin:" + bin}, data, "")
+	if !ok || argv[0] != filepath.Join(bin, "claude") {
+		t.Fatalf("argv %q, want %s", argv, filepath.Join(bin, "claude"))
+	}
 }
 
 func TestAgentInvocationYields(t *testing.T) {
@@ -168,6 +191,29 @@ func TestAgentInvocationYields(t *testing.T) {
 	writeFile(t, filepath.Join(codexHome, "config.toml"), "\"developer_instructions\" = 'x'\n", 0o644)
 	if got := run("CODEX_HOME=" + codexHome); len(got) != 1 {
 		t.Fatalf("CODEX_HOME yield: %q", got)
+	}
+}
+
+func TestTomlHasTopKey(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.toml")
+	for text, want := range map[string]bool{
+		"k = 1\n":          true,
+		"# k = 1\nk = 2\n": true,
+		"[t]\nk = 1\n":     false,
+		"a = \"\"\"\n[Summary]\n\"\"\"\nk = 'mine'\n": true,
+		"a = '''\n[x]\n'''''\nk = 1\n":                true,
+		"a = \"\"\"\nk = 1\n\"\"\"\n":                 false,
+		"a = \"\"\"\\\"\"\"\n[x]\n\"\"\"\nk = 1\n":    true,
+		"a = [\n  [1, 2],\n  \"]\",\n]\nk = 1\n":      true,
+		"a = { b = \"[\" }\n[t]\nk = 1\n":             false,
+		"a = \"x # y\" # [z]\nk = 1\n":                true,
+		"'k' = 1\n":                                   true,
+		"\"a=b\" = 1\nk = 1\n":                        true,
+	} {
+		writeFile(t, path, text, 0o644)
+		if got := tomlHasTopKey(path, "k"); got != want {
+			t.Errorf("tomlHasTopKey(%q) = %v, want %v", text, got, want)
+		}
 	}
 }
 
@@ -235,11 +281,74 @@ func TestShimsFolder(t *testing.T) {
 	}
 }
 
+func TestShimsForWindowsCommands(t *testing.T) {
+	pane := &paneAdapter{}
+	agents := []Agent{
+		{ID: "a", Command: "codex.exe", Enabled: true, Pane: pane},
+		{ID: "b", Command: "Claude.CMD", Enabled: true, Pane: pane},
+		{ID: "c", Command: "goose", Enabled: true, Pane: pane},
+		{ID: "d", Command: "agent-pane.exe", Enabled: true, Pane: pane},
+	}
+	if got, want := shimNames("windows", agents), []string{"Claude.exe", "codex.exe", "goose.exe"}; !slices.Equal(got, want) {
+		t.Fatalf("shimNames = %q, want %q", got, want)
+	}
+	for name, id := range map[string]string{"codex": "a", "claude": "b", "GOOSE": "c"} {
+		if agent, ok := shimAgent("windows", agents, name); !ok || agent.ID != id {
+			t.Errorf("shimAgent(%q) = %q, %v, want %q", name, agent.ID, ok, id)
+		}
+	}
+	if got := shimNames("linux", agents[:1]); !slices.Equal(got, []string{"codex.exe"}) {
+		t.Fatalf("linux shimNames = %q", got)
+	}
+}
+
+// The shim runs the definition that made it, not an earlier one with the
+// same command and no adapter.
+func TestShimAgentMatchesShimNames(t *testing.T) {
+	pane := &paneAdapter{}
+	agents := []Agent{
+		{ID: "aaa", Command: "claude", Enabled: true},
+		{ID: "claude", Command: "claude", Enabled: true, Pane: pane},
+		{ID: "plain", Command: "plain", Enabled: true},
+	}
+	if agent, ok := shimAgent("linux", agents, "claude"); !ok || agent.ID != "claude" {
+		t.Fatalf("shimAgent(claude) = %q, %v", agent.ID, ok)
+	}
+	if agent, ok := shimAgent("linux", agents, "plain"); !ok || agent.ID != "plain" {
+		t.Fatalf("shimAgent(plain) = %q, %v", agent.ID, ok)
+	}
+	if _, ok := shimAgent("linux", agents, "Claude"); ok {
+		t.Fatal("matched a name in another case outside Windows")
+	}
+}
+
+// A shim a sync moved aside is no stray, and goes once it can.
+func TestShimsFolderOldCopies(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "shims")
+	binary := "/home/me/.local/bin/agent-pane"
+	agents := []Agent{{ID: "claude", Command: "claude", Enabled: true, Pane: &paneAdapter{}}}
+	if _, err := syncShims(dir, binary, "linux", agents); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(dir, "claude.old-1"), "", 0o755)
+	if p := checkShims(dir, binary, "linux", agents); p != "" {
+		t.Fatal(p)
+	}
+	if changed, err := syncShims(dir, binary, "linux", agents); err != nil || changed {
+		t.Fatal(changed, err)
+	}
+	if exists(filepath.Join(dir, "claude.old-1")) {
+		t.Fatal("the old copy is still there")
+	}
+}
+
 func TestShimName(t *testing.T) {
 	for _, c := range []struct{ goos, argv0, want string }{
 		{"linux", "/home/me/.local/share/agent-pane/shims/claude", "claude"},
 		{"darwin", "agent-pane", "agent-pane"},
 		{"windows", "codex.exe", "codex"},
+		{"windows", "Codex.EXE", "Codex"},
+		{"windows", "codex.exe.exe", "codex.exe"},
 	} {
 		if got := shimName(c.goos, c.argv0); got != c.want {
 			t.Errorf("shimName(%q) = %q, want %q", c.argv0, got, c.want)
