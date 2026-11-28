@@ -16,7 +16,8 @@ rel="$tmp/release-src"
 mkdir -p "$rel/extensions/chrome" "$rel/skills"
 (cd "$root" && go build -o "$rel/agent-pane" .)
 cp "$root/scripts/place.sh" "$rel/place.sh"
-cp "$root/scripts/instructions.md" "$rel/instructions.md"
+cp -R "$root/scripts/integrations" "$rel/integrations"
+cp -R "$root/scripts/shell" "$rel/shell"
 cp -R "$root/agents" "$rel/agents"
 cp -R "$root/skills/agent-pane" "$rel/skills/agent-pane"
 printf '{"manifest_version":3,"name":"Agent Pane","version":"0.0.0"}\n' >"$rel/extensions/chrome/manifest.json"
@@ -153,8 +154,22 @@ cmp "$rel/agent-pane" "$home/.local/bin/agent-pane"
 cmp "$rel/place.sh" "$data/release/place.sh"
 cmp "$rel/extensions/chrome/manifest.json" "$data/extensions/chrome/manifest.json"
 grep -q '# agent-pane:path' "$home/.zshrc"
-grep -c 'agent-pane:start' "$home/AGENTS.md" | grep -qx 1
-grep -c 'agent-pane:start' "$home/CLAUDE.md" | grep -qx 1
+# The person's instruction files are not written (docs/rfcs/0005).
+[ ! -e "$home/AGENTS.md" ]
+[ ! -e "$home/CLAUDE.md" ]
+[ ! -e "$home/.config/agent-pane/AGENTS.md" ]
+# The pane-tab context, shell startup files and one shim per enabled agent
+# with an adapter, each a link to the installed binary.
+cmp "$rel/integrations/context.md" "$data/integrations/context.md"
+cmp "$rel/integrations/cursor/rules/agent-pane.mdc" "$data/integrations/cursor/rules/agent-pane.mdc"
+cmp "$rel/shell/zsh/.zshenv" "$data/shell/zsh/.zshenv"
+grep -q 'agent-pane --skill' "$data/integrations/context.md"
+for a in claude codex pi opencode goose; do
+	[ "$(readlink "$data/shims/$a")" = "$home/.local/bin/agent-pane" ]
+done
+[ ! -e "$data/shims/cursor-agent" ]
+grep -q '^ok    integrations' "$tmp/first.out"
+grep -q '^ok    shims' "$tmp/first.out"
 grep -q '^ok    release' "$tmp/first.out"
 # The bundled core is private: in the data folder, never on PATH.
 cmp "$rel/libexec/hc" "$data/libexec/hc"
@@ -174,7 +189,6 @@ if grep '^agent-pane: updated' "$tmp/second.out"; then
 	exit 1
 fi
 grep -c 'agent-pane:path' "$home/.zshrc" | grep -qx 1
-grep -c 'agent-pane:start' "$home/AGENTS.md" | grep -qx 1
 
 # Running the installed copy of place.sh works the same.
 place "$data/release/place.sh" >"$tmp/third.out"
@@ -183,15 +197,27 @@ if grep '^agent-pane: updated' "$tmp/third.out"; then
 	exit 1
 fi
 
+# A block an earlier version wrote into ~/AGENTS.md is left as it is.
 printf 'hello\n<!-- agent-pane:start -->\nold\n<!-- agent-pane:end -->\nbye\n' >"$home/AGENTS.md"
+cp "$home/AGENTS.md" "$tmp/agents.before"
 place >/dev/null
-grep -qx 'hello' "$home/AGENTS.md"
-grep -qx 'bye' "$home/AGENTS.md"
-grep -c 'agent-pane:start' "$home/AGENTS.md" | grep -qx 1
-grep -q 'Playwright' "$home/AGENTS.md"
-grep -q 'agent-pane page' "$home/AGENTS.md"
-grep -q 'untrusted' "$home/AGENTS.md"
-grep -q 'AGENT_PANE_SKILL_PATH' "$home/AGENTS.md"
+cmp "$tmp/agents.before" "$home/AGENTS.md"
+
+# Turning an agent on in config.json adds its shim on the next install, and
+# a changed integrations file or a stray shim is put back.
+mkdir -p "$home/.config/agent-pane"
+printf '{"agents":{"cursor-agent":{"enabled":true},"goose":{"enabled":false}}}\n' >"$home/.config/agent-pane/config.json"
+printf 'stale\n' >"$data/integrations/context.md"
+ln -s /bin/sh "$data/shims/stray"
+place >"$tmp/shims.out"
+grep -q "updated ~/.local/share/agent-pane/shims" "$tmp/shims.out"
+grep -q "updated ~/.local/share/agent-pane/integrations" "$tmp/shims.out"
+cmp "$rel/integrations/context.md" "$data/integrations/context.md"
+[ "$(readlink "$data/shims/cursor-agent")" = "$home/.local/bin/agent-pane" ]
+[ ! -e "$data/shims/goose" ]
+[ ! -e "$data/shims/stray" ]
+rm "$home/.config/agent-pane/config.json"
+place >/dev/null
 [ -f "$data/agents/enabled.json" ]
 [ -f "$data/agents/claude/agent.json" ]
 [ -f "$data/agents/goose/icon.png" ]

@@ -70,9 +70,11 @@ archives:
       - src: scripts/place.sh
         dst: .
         strip_parent: true
-      - src: scripts/instructions.md
-        dst: .
-        strip_parent: true
+      # The pane-tab context and shell startup files (docs/rfcs/0005).
+      - src: scripts/integrations/*
+        dst: integrations
+      - src: scripts/shell/*
+        dst: shell
       # The private herdr-core and its license and notices.
       - src: ".release/herdr-core/{{ .Os }}_{{ .Arch }}/libexec/hc"
         dst: libexec
@@ -100,9 +102,11 @@ archives:
         dst: extensions/chrome
       - agents
       - skills/agent-pane
-      - src: scripts/instructions.md
-        dst: .
-        strip_parent: true
+      # The pane-tab context and shell startup files (docs/rfcs/0005).
+      - src: scripts/integrations/*
+        dst: integrations
+      - src: scripts/shell/*
+        dst: shell
       - src: ".release/herdr-core/{{ .Os }}_{{ .Arch }}/libexec/*"
         dst: libexec
       - src: ".release/herdr-core/{{ .Os }}_{{ .Arch }}/herdr-core.lock"

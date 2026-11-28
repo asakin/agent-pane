@@ -119,6 +119,8 @@ func NewCmdRoot(version string) *cobra.Command {
 		NewCmdDoctor(version),
 		NewCmdPlace(),
 		NewCmdSetup(),
+		NewCmdExecAgent(),
+		NewCmdRefreshShims(),
 	)
 
 	return cmd
@@ -186,6 +188,7 @@ func loadConfig() error {
 		}
 		if next, err := readConfig(configPath); err == nil {
 			config = next
+			go refreshInstalledShims()
 		}
 	})
 	if err != nil {
@@ -297,6 +300,9 @@ func writeConfigMap(updates map[string]interface{}) error {
 
 	if err := os.WriteFile(path, out, 0644); err != nil {
 		return fmt.Errorf("failed to write config: %w", err)
+	}
+	if _, ok := updates["agents"]; ok {
+		refreshInstalledShims()
 	}
 
 	return loadConfig()

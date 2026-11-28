@@ -1,5 +1,9 @@
 {
   "name": "OpenCode",
   "command": "opencode",
-  "args": []
+  "args": [],
+  "pane": {
+    "env": { "OPENCODE_CONFIG_CONTENT": "{\"instructions\":[{contextJSON}]}" },
+    "yield": [{ "env": "OPENCODE_CONFIG_CONTENT" }]
+  }
 }

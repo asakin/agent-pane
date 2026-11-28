@@ -1,0 +1,1 @@
+This session runs in an Agent Pane pane tab, beside the Chrome tab the person is viewing. Before you answer anything about that page or tab, or hand work to a helper agent, run `agent-pane --skill` and follow what it prints.

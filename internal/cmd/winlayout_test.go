@@ -59,12 +59,13 @@ func (r *fakeRegistry) SetUserPath(value string) error {
 func (r *fakeRegistry) EnvironmentChanged() { r.broadcasts++ }
 
 const (
-	winTestCore     = "hc.exe build"
-	winTestConpty   = "conpty.dll build"
-	winTestConsole  = "OpenConsole.exe build"
-	winTestBinary   = "agent-pane.exe build"
-	winTestVersion  = "0.3.0"
-	winInstructions = "<!-- agent-pane:start -->\n# Agent Pane\n<!-- agent-pane:end -->\n"
+	winTestCore    = "hc.exe build"
+	winTestConpty  = "conpty.dll build"
+	winTestConsole = "OpenConsole.exe build"
+	winTestBinary  = "agent-pane.exe build"
+	winTestVersion = "0.3.0"
+	winTestContext = "# Agent Pane\n"
+	winTestEnabled = `{"agents":{"demo":{"enabled":true},"plain":{"enabled":true}}}`
 )
 
 func winTestLock() string {
@@ -81,11 +82,16 @@ const testCoreVersionWin = "0.1.19"
 func writeWindowsRelease(t *testing.T, dir string) {
 	t.Helper()
 	for rel, content := range map[string]string{
-		"agent-pane.exe":                                     winTestBinary,
-		"README.md":                                          "readme\n",
-		"LICENSE":                                            "license\n",
-		"instructions.md":                                    winInstructions,
-		"agents/enabled.json":                                `{"agents":{}}`,
+		"agent-pane.exe":          winTestBinary,
+		"README.md":               "readme\n",
+		"LICENSE":                 "license\n",
+		"integrations/context.md": winTestContext,
+		"integrations/cursor/rules/agent-pane.mdc": "---\nalwaysApply: true\n---\n",
+		"shell/bash.sh":                                      "# bash\n",
+		"shell/zsh/.zshenv":                                  "# zsh\n",
+		"agents/enabled.json":                                winTestEnabled,
+		"agents/demo/agent.json":                             `{"name":"Demo","command":"demo","pane":{"args":["--context"]}}`,
+		"agents/plain/agent.json":                            `{"name":"Plain","command":"plain"}`,
 		"skills/agent-pane/SKILL.md":                         "name: agent-pane\n",
 		"extensions/chrome/manifest.json":                    `{"version":"` + winTestVersion + `"}`,
 		"extensions/chrome/background.js":                    "//\n",
