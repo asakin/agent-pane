@@ -56,10 +56,15 @@ func healthyInstall(t *testing.T, goos, extensionVersion string) installLayout {
 	t.Helper()
 	l := layoutFor(goos, t.TempDir(), "")
 	release := map[string]string{
-		"agent-pane":                              "binary",
-		"instructions.md":                         "<!-- agent-pane:start -->\n# Agent Pane\n<!-- agent-pane:end -->\n",
+		"agent-pane":              "binary",
+		"integrations/context.md": "# Agent Pane\n",
+		"integrations/cursor/rules/agent-pane.mdc": "---\nalwaysApply: true\n---\n",
+		"shell/bash.sh":                           "# bash\n",
+		"shell/zsh/.zshenv":                       "# zsh\n",
 		"place.sh":                                "#!/bin/sh\n",
-		"agents/enabled.json":                     `{"agents":{}}`,
+		"agents/enabled.json":                     `{"agents":{"demo":{"enabled":true},"plain":{"enabled":true}}}`,
+		"agents/demo/agent.json":                  `{"name":"Demo","command":"demo","pane":{"args":["--context"]}}`,
+		"agents/plain/agent.json":                 `{"name":"Plain","command":"plain"}`,
 		"skills/agent-pane/SKILL.md":              "name: agent-pane\n",
 		"extensions/chrome/manifest.json":         `{"version":"` + extensionVersion + `"}`,
 		"extensions/chrome/background.js":         "//\n",
@@ -87,8 +92,17 @@ func healthyInstall(t *testing.T, goos, extensionVersion string) installLayout {
 			spawnAgentPlist(l.binary), 0o644)
 	}
 	writeFile(t, filepath.Join(l.home, ".zshrc"), "# agent-pane:path\n", 0o644)
-	writeFile(t, filepath.Join(l.configDir, "AGENTS.md"), release["instructions.md"], 0o644)
-	writeFile(t, filepath.Join(l.dataDir, "agents", "enabled.json"), release["agents/enabled.json"], 0o644)
+	for rel, content := range release {
+		if strings.HasPrefix(rel, "agents/") || strings.HasPrefix(rel, "integrations/") || strings.HasPrefix(rel, "shell/") {
+			writeFile(t, filepath.Join(l.dataDir, rel), content, 0o644)
+		}
+	}
+	if err := os.MkdirAll(filepath.Join(l.dataDir, "shims"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(l.binary, filepath.Join(l.dataDir, "shims", "demo")); err != nil {
+		t.Fatal(err)
+	}
 	writeFile(t, filepath.Join(l.dataDir, "skills", "agent-pane", "SKILL.md"), release["skills/agent-pane/SKILL.md"], 0o644)
 	for _, dir := range []string{".agents", ".claude"} {
 		copyDir := filepath.Join(l.home, dir, "skills", "agent-pane")
@@ -140,11 +154,40 @@ func TestDoctorFindsProblems(t *testing.T) {
 		{name: "spawn agent restart pending", item: "spawn agent", want: checkFail, goos: "darwin", damage: func(t *testing.T, l installLayout) {
 			writeFile(t, filepath.Join(l.dataDir, "spawn-restart-pending"), "", 0o644)
 		}},
-		{name: "instructions emptied", item: "instructions", want: checkFail, damage: func(t *testing.T, l installLayout) {
-			writeFile(t, filepath.Join(l.configDir, "AGENTS.md"), "", 0o644)
+		{name: "integrations context changed", item: "integrations", want: checkFail, damage: func(t *testing.T, l installLayout) {
+			writeFile(t, filepath.Join(l.dataDir, "integrations", "context.md"), "edited", 0o644)
 		}},
-		{name: "instructions block without content", item: "instructions", want: checkFail, damage: func(t *testing.T, l installLayout) {
-			writeFile(t, filepath.Join(l.configDir, "AGENTS.md"), "<!-- agent-pane:start -->\n<!-- agent-pane:end -->\n", 0o644)
+		{name: "integrations rule missing", item: "integrations", want: checkFail, damage: func(t *testing.T, l installLayout) {
+			os.Remove(filepath.Join(l.dataDir, "integrations", "cursor", "rules", "agent-pane.mdc"))
+		}},
+		{name: "shell startup file changed", item: "integrations", want: checkFail, damage: func(t *testing.T, l installLayout) {
+			writeFile(t, filepath.Join(l.dataDir, "shell", "zsh", ".zshenv"), "edited", 0o644)
+		}},
+		{name: "shim missing", item: "shims", want: checkFail, damage: func(t *testing.T, l installLayout) {
+			os.Remove(filepath.Join(l.dataDir, "shims", "demo"))
+		}},
+		{name: "shims folder missing", item: "shims", want: checkFail, damage: func(t *testing.T, l installLayout) {
+			os.RemoveAll(filepath.Join(l.dataDir, "shims"))
+		}},
+		{name: "extra shim", item: "shims", want: checkFail, damage: func(t *testing.T, l installLayout) {
+			if err := os.Symlink(l.binary, filepath.Join(l.dataDir, "shims", "plain")); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{name: "shim points elsewhere", item: "shims", want: checkFail, damage: func(t *testing.T, l installLayout) {
+			shim := filepath.Join(l.dataDir, "shims", "demo")
+			os.Remove(shim)
+			if err := os.Symlink("/elsewhere/agent-pane", shim); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{name: "shim is a copy, not a link", item: "shims", want: checkFail, damage: func(t *testing.T, l installLayout) {
+			shim := filepath.Join(l.dataDir, "shims", "demo")
+			os.Remove(shim)
+			writeFile(t, shim, "binary", 0o755)
+		}},
+		{name: "shim of a disabled agent", item: "shims", want: checkFail, damage: func(t *testing.T, l installLayout) {
+			writeFile(t, filepath.Join(l.configDir, "config.json"), `{"agents":{"demo":{"enabled":false}}}`, 0o644)
 		}},
 		{name: "host runs another binary", item: "native host", want: checkFail, damage: func(t *testing.T, l installLayout) {
 			writeFile(t, l.host, "#!/bin/sh\nexec /elsewhere serve\n", 0o755)

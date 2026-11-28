@@ -616,6 +616,7 @@ func (m *SessionManager) startIn(backend terminalBackend, session *Session, agen
 	session.term, session.page, session.pageSocket, session.socketPath = term, page, sock, sockPath
 	session.mu.Unlock()
 	command.Env = withSessionEnv(command.Env, sessionEnv(session, agent, page != nil, sockPath))
+	command.Env = withShimsFirst(runtime.GOOS, command.Env, shimsDir)
 
 	pid, err := term.start(command, child)
 	if child != nil {
@@ -844,6 +845,9 @@ func NewCmdServe(version string) *cobra.Command {
 			}
 			defer logFile.Close()
 			logger := slog.New(slog.NewTextHandler(logFile, &slog.HandlerOptions{}))
+			// config.json may have turned agents on or off since the last
+			// install or host.
+			refreshInstalledShims()
 
 			ln, err := listenLoopback()
 			if err != nil {
@@ -1311,20 +1315,17 @@ func buildTerminalCommand(mode, app string, args []string, cwd string) (*termina
 		if !ok {
 			return nil, fmt.Errorf("unknown app %q", app)
 		}
-		argv := append([]string{agent.Bin}, agent.Args...)
+		// exec-agent adds the agent's pane-tab adapter before these args.
+		self, err := os.Executable()
+		if err != nil {
+			return nil, fmt.Errorf("could not find agent-pane itself: %w", err)
+		}
+		argv := append([]string{self, "exec-agent", agent.ID}, agent.Args...)
 		argv = append(argv, args...)
 		if runtime.GOOS == "windows" {
 			// Windows shells have no login profile that sets PATH, so the
 			// agent runs directly.
 			cmd = newTerminalCommand(argv[0], argv[1:]...)
-			if isBatchFile(argv[0]) {
-				shell := windowsCmdExe()
-				line, err := batchCommandLine(shell, argv)
-				if err != nil {
-					return nil, err
-				}
-				cmd.Batch = &batchCommand{Shell: shell, Line: line}
-			}
 		} else {
 			shell := configuredShell()
 			cmd = newTerminalCommand(shell, agentExecArgs(shell, argv)...)
@@ -1337,7 +1338,7 @@ func buildTerminalCommand(mode, app string, args []string, cwd string) (*termina
 		if runtime.GOOS == "windows" {
 			shell = windowsShellPath(shell, loginPATH(), os.Getenv("PATHEXT"), os.Getenv("SystemRoot"))
 		}
-		cmd = newTerminalCommand(shell, loginShellArgs(shell, cfg().Strings("args"))...)
+		cmd = newTerminalCommand(shell, paneShellArgs(shell, cfg().Strings("args"), dataDir)...)
 	}
 
 	base := os.Environ()
@@ -1345,6 +1346,9 @@ func buildTerminalCommand(mode, app string, args []string, cwd string) (*termina
 		base = setEnvFold(base, "PATH", loginPATH())
 	}
 	cmd.Env = mergePtyEnv(base, overlay, cfg().StringMap("env"))
+	if mode != "app" || app == "" {
+		cmd.Env = withPaneZDOTDIR(cmd.Path, cfg().Strings("args"), cmd.Env, dataDir)
+	}
 	cmd.Dir = sessionDir(cwd, cfg().String("cwd"), mode == "app" && app != "")
 
 	return cmd, nil
@@ -1470,6 +1474,64 @@ func loginShellArgs(shell string, args []string) []string {
 		}
 	}
 	return append([]string{"-l"}, args...)
+}
+
+// paneShellArgs is loginShellArgs, except that zsh, bash and fish started
+// with no configured args run Agent Pane's startup file for their shell
+// (scripts/shell), which runs the person's own files and then puts the shims
+// folder first on PATH again: a login shell's files can put other folders in
+// front of it. zsh finds its file through ZDOTDIR (withPaneZDOTDIR).
+func paneShellArgs(shell string, args []string, data string) []string {
+	shims := filepath.Join(data, "shims")
+	if len(args) > 0 || !isDir(shims) {
+		return loginShellArgs(shell, args)
+	}
+	switch filepath.Base(shell) {
+	case "bash":
+		if init := filepath.Join(data, "shell", "bash.sh"); isRegularFile(init) {
+			return []string{"--init-file", init}
+		}
+	case "fish":
+		return []string{"-l", "-C", "fish_add_path --global --move --path " + fishQuote(shims)}
+	}
+	return loginShellArgs(shell, args)
+}
+
+// withPaneZDOTDIR points a pane tab's zsh at Agent Pane's startup files,
+// keeping the person's ZDOTDIR, when they had one, in AGENT_PANE_ZDOTDIR for
+// those files to restore. args are the configured shell args, as for
+// paneShellArgs.
+func withPaneZDOTDIR(shell string, args, env []string, data string) []string {
+	zdot := filepath.Join(data, "shell", "zsh")
+	if filepath.Base(shell) != "zsh" || len(args) > 0 || !isDir(filepath.Join(data, "shims")) || !isRegularFile(filepath.Join(zdot, ".zshenv")) {
+		return env
+	}
+	out := make([]string, 0, len(env)+2)
+	for _, e := range env {
+		key, val, _ := strings.Cut(e, "=")
+		switch key {
+		case paneZDOTDIR:
+		case "ZDOTDIR":
+			out = append(out, paneZDOTDIR+"="+val)
+		default:
+			out = append(out, e)
+		}
+	}
+	return append(out, "ZDOTDIR="+zdot)
+}
+
+// paneZDOTDIR holds the person's ZDOTDIR while a pane tab's zsh runs Agent
+// Pane's startup files.
+const paneZDOTDIR = "AGENT_PANE_ZDOTDIR"
+
+func isDir(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.IsDir()
+}
+
+// fishQuote is s as one fish word.
+func fishQuote(s string) string {
+	return "'" + strings.NewReplacer(`\`, `\\`, `'`, `\'`).Replace(s) + "'"
 }
 
 // mergePtyEnv builds the PTY environment. Later maps win, and a key replaces

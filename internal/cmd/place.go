@@ -41,8 +41,6 @@ type userRegistry interface {
 }
 
 const (
-	managedStart    = "<!-- agent-pane:start -->"
-	managedEnd      = "<!-- agent-pane:end -->"
 	skillMarkerText = "Installed by Agent Pane; replaced on every install. Delete this folder to remove the skill.\n"
 )
 
@@ -135,8 +133,9 @@ func (p *placer) run() error {
 		p.syncCoreLicenses,
 		p.writeManifest,
 		p.ensurePath,
-		p.writeInstructions,
 		p.syncAgents,
+		p.syncIntegrations,
+		p.writeShims,
 		p.syncSkill,
 		p.syncExtension,
 	}
@@ -176,7 +175,8 @@ func checkWindowsRelease(src string) error {
 		{"agent-pane.exe", "agent-pane.exe"},
 		{"agents/enabled.json", "agent catalog"},
 		{"skills/agent-pane/SKILL.md", "agent-pane skill"},
-		{"instructions.md", "instructions.md"},
+		{"integrations/context.md", "integrations/context.md"},
+		{"shell/bash.sh", "shell startup files"},
 		{"extensions/chrome/manifest.json", "Chrome extension"},
 		{"libexec/hc.exe", `bundled herdr-core (libexec\hc.exe)`},
 		{"herdr-core.lock", "herdr-core.lock"},
@@ -430,115 +430,27 @@ func (p *placer) ensurePath() error {
 	return nil
 }
 
-func (p *placer) writeInstructions() error {
-	data, err := os.ReadFile(filepath.Join(p.l.release, "instructions.md"))
-	if err != nil {
+// syncIntegrations installs the pane-tab context the agent adapters point
+// at, and the shell startup files pane tabs start zsh and bash with.
+func (p *placer) syncIntegrations() error {
+	if err := p.sync(filepath.Join(p.l.release, "integrations"), filepath.Join(p.l.dataDir, "integrations")); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(p.l.configDir, 0o755); err != nil {
-		return err
-	}
-	agents := filepath.Join(p.l.configDir, "AGENTS.md")
-	changed, err := writeIfChanged(agents, data)
-	if err != nil {
-		return err
-	}
-	if changed {
-		p.updated(agents)
-	}
-	if err := p.upsertManaged(filepath.Join(p.l.home, "AGENTS.md"), strings.TrimRight(string(data), "\n")); err != nil {
-		return err
-	}
-	return p.upsertManaged(filepath.Join(p.l.home, "CLAUDE.md"), managedStart+"\n@AGENTS.md\n"+managedEnd)
+	return p.sync(filepath.Join(p.l.release, "shell"), filepath.Join(p.l.dataDir, "shell"))
 }
 
-// upsertManaged replaces the Agent Pane block in a file the person owns, and
-// creates the file when it does not exist, as place.sh's upsert_managed does.
-func (p *placer) upsertManaged(file, body string) error {
-	info, err := os.Lstat(file)
-	if errors.Is(err, fs.ErrNotExist) {
-		if err := os.WriteFile(file, []byte(body+"\n"), 0o644); err != nil {
-			return err
-		}
-		p.updated(file)
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	if info.Mode()&fs.ModeSymlink != 0 {
-		p.warn("%s is a symlink; left unchanged", p.l.show(file))
-		return nil
-	}
-	data, err := os.ReadFile(file)
-	if err != nil {
-		return err
-	}
-	found, err := checkManagedMarkers(string(data))
-	if err != nil {
-		return fmt.Errorf("%s %v; left unchanged", file, err)
-	}
-	if !found {
-		p.warn("%s has no Agent Pane block; left unchanged", p.l.show(file))
-		return nil
-	}
-	changed, err := writeIfChanged(file, []byte(replaceManagedBlock(string(data), body)))
+// writeShims rebuilds the shims folder: one link to the binary per enabled
+// agent with an adapter, named after its command.
+func (p *placer) writeShims() error {
+	dir := filepath.Join(p.l.dataDir, "shims")
+	changed, err := syncShims(dir, p.l.binary, p.l.goos, p.l.agents())
 	if err != nil {
 		return err
 	}
 	if changed {
-		p.updated(file)
+		p.updated(dir)
 	}
 	return nil
-}
-
-// checkManagedMarkers reports whether text has an Agent Pane block, matching
-// marker lines as replaceManagedBlock does, and fails unless every start
-// marker line is followed by an end marker line before the next start, so a
-// stray marker never makes replaceManagedBlock drop the person's lines.
-func checkManagedMarkers(text string) (bool, error) {
-	found, open := false, false
-	for _, line := range strings.Split(text, "\n") {
-		switch strings.TrimSuffix(line, "\r") {
-		case managedStart:
-			if open {
-				return false, errors.New("has a start marker inside an Agent Pane block")
-			}
-			found, open = true, true
-		case managedEnd:
-			if !open {
-				return false, errors.New("has an end marker with no start marker before it")
-			}
-			open = false
-		}
-	}
-	if open {
-		return false, errors.New("has a start marker and no end marker")
-	}
-	return found, nil
-}
-
-// replaceManagedBlock is place.sh's awk program: each line equal to the start
-// marker, through the next line equal to the end marker, becomes body. A
-// trailing carriage return is ignored when matching the markers.
-func replaceManagedBlock(text, body string) string {
-	lines := strings.Split(strings.TrimSuffix(text, "\n"), "\n")
-	var b strings.Builder
-	replacing := false
-	for _, line := range lines {
-		key := strings.TrimSuffix(line, "\r")
-		switch {
-		case !replacing && key == managedStart:
-			b.WriteString(body + "\n")
-			replacing = true
-		case replacing && key == managedEnd:
-			replacing = false
-		case replacing:
-		default:
-			b.WriteString(line + "\n")
-		}
-	}
-	return b.String()
 }
 
 // syncSkill installs the canonical skill and each coding agent's copy of it;

@@ -29,12 +29,15 @@ type Agent struct {
 	Icon      string   `json:"icon"`
 	Bin       string   `json:"-"`
 	Dir       string   `json:"-"`
+	// Pane is the definition's pane-tab adapter, nil when it has none.
+	Pane *paneAdapter `json:"-"`
 }
 
 type agentFile struct {
-	Name    string   `json:"name"`
-	Command string   `json:"command"`
-	Args    []string `json:"args"`
+	Name    string       `json:"name"`
+	Command string       `json:"command"`
+	Args    []string     `json:"args"`
+	Pane    *paneAdapter `json:"pane"`
 }
 
 func catalog() []Agent {
@@ -168,6 +171,7 @@ func readAgent(dir, id, source string) (Agent, bool) {
 		Name:    name,
 		Command: command,
 		Args:    append([]string{}, file.Args...),
+		Pane:    file.Pane,
 		Source:  source,
 		Icon:    agentIconDataURL(dir),
 		Dir:     dir,

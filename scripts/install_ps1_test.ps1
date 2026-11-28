@@ -71,7 +71,8 @@ func main() {
 		Pop-Location
 	}
 	Copy-Item -LiteralPath (Join-Path $root 'README.md') -Destination $rel
-	Copy-Item -LiteralPath (Join-Path $root 'scripts\instructions.md') -Destination $rel
+	Copy-Item -LiteralPath (Join-Path $root 'scripts\integrations') -Destination (Join-Path $rel 'integrations') -Recurse
+	Copy-Item -LiteralPath (Join-Path $root 'scripts\shell') -Destination (Join-Path $rel 'shell') -Recurse
 	Set-Content -LiteralPath (Join-Path $rel 'extensions\chrome\manifest.json') -Value '{"manifest_version":3,"name":"Agent Pane","version":"0.0.0"}'
 
 	$releases = Join-Path $tmp 'releases'

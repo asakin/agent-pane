@@ -23,11 +23,13 @@ sh scripts/fetch-herdr-core.sh "$platform" "bin/herdr-core/$platform"
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-cp bin/agent-pane scripts/place.sh scripts/instructions.md README.md LICENSE "$tmp/"
+cp bin/agent-pane scripts/place.sh README.md LICENSE "$tmp/"
 mkdir -p "$tmp/extensions" "$tmp/skills"
 cp -R extension/dist/chrome-mv3 "$tmp/extensions/chrome"
 cp -R agents "$tmp/agents"
 cp -R skills/agent-pane "$tmp/skills/agent-pane"
+cp -R scripts/integrations "$tmp/integrations"
+cp -R scripts/shell "$tmp/shell"
 cp -R "bin/herdr-core/$platform/." "$tmp/"
 
 AGENT_PANE_DEV_INSTALL=1 sh "$tmp/place.sh"

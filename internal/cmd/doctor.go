@@ -216,8 +216,8 @@ kept in ~/.local/share/agent-pane/release (on Windows,
 %LOCALAPPDATA%\agent-pane\release), and reports each one. On Windows it also
 checks each installed browser's native-messaging registry key under
 HKEY_CURRENT_USER and that %LOCALAPPDATA%\agent-pane\bin is on the user Path.
-~/AGENTS.md and ~/CLAUDE.md (%USERPROFILE%\AGENTS.md and CLAUDE.md on
-Windows) are yours and are not checked.
+The shims folder must hold one link to the installed binary for each enabled
+agent definition with a pane adapter, and nothing else.
 
 --fix puts that release in place again when something is wrong: it runs the
 release's place.sh, or on Windows ` + "`agent-pane place`" + ` from the release.
@@ -407,17 +407,6 @@ func runChecks(l installLayout, env doctorEnv) []checkResult {
 	}
 	add(path.status, path.item, "%s", path.detail)
 
-	// ~/AGENTS.md and ~/CLAUDE.md are the person's files: place.sh only
-	// updates a block they keep, so they are not checked.
-	instructions := filepath.Join(l.configDir, "AGENTS.md")
-	if same, err := sameFile(filepath.Join(l.release, "instructions.md"), instructions); err != nil {
-		add(checkFail, "instructions", "%s: %v", instructions, err)
-	} else if !same {
-		add(checkFail, "instructions", "%s differs from the installed release", instructions)
-	} else {
-		add(checkOK, "instructions", "%s", instructions)
-	}
-
 	compareTree := func(item, from, to string) {
 		if same, err := sameTree(from, to); err != nil {
 			add(checkFail, item, "%s: %v", to, err)
@@ -428,6 +417,14 @@ func runChecks(l installLayout, env doctorEnv) []checkResult {
 		}
 	}
 	compareTree("agent catalog", filepath.Join(l.release, "agents"), filepath.Join(l.dataDir, "agents"))
+	compareTree("integrations", filepath.Join(l.release, "integrations"), filepath.Join(l.dataDir, "integrations"))
+	compareTree("integrations", filepath.Join(l.release, "shell"), filepath.Join(l.dataDir, "shell"))
+	shims := filepath.Join(l.dataDir, "shims")
+	if problem := checkShims(shims, l.binary, l.goos, l.agents()); problem != "" {
+		add(checkFail, "shims", "%s", problem)
+	} else {
+		add(checkOK, "shims", "%s", shims)
+	}
 	releaseSkill := filepath.Join(l.release, "skills", "agent-pane")
 	compareTree("skill", releaseSkill, filepath.Join(l.dataDir, "skills", "agent-pane"))
 	for _, dir := range []string{

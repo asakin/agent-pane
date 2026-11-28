@@ -1,5 +1,8 @@
 {
   "name": "Cursor",
   "command": "cursor-agent",
-  "args": []
+  "args": [],
+  "pane": {
+    "args": ["--plugin-dir", "{data}/integrations/cursor"]
+  }
 }

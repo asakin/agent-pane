@@ -1,0 +1,4 @@
+{
+  "name": "agent-pane",
+  "description": "Tells Cursor's agent it runs in an Agent Pane pane tab and how to load the agent-pane skill."
+}
