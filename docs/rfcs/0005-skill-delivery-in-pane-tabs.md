@@ -1,6 +1,6 @@
 # RFC 0005: Deliver the agent-pane skill to agents in pane tabs
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Issue:** #73
 - **Author:** Tessl, for @asakin
 
