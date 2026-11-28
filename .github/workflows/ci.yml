@@ -198,7 +198,8 @@ jobs:
         run: |
           zip=$(ls dist/agent-pane-*-windows_amd64.zip)
           unzip -Z1 "$zip" | sort >windows.txt
-          for f in agent-pane.exe README.md LICENSE instructions.md herdr-core.lock \
+          for f in agent-pane.exe README.md LICENSE herdr-core.lock \
+            integrations/context.md integrations/cursor/.cursor-plugin/plugin.json shell/zsh/.zshenv shell/bash.sh \
             extensions/chrome/manifest.json agents/enabled.json skills/agent-pane/SKILL.md \
             libexec/hc.exe libexec/conpty/conpty.dll libexec/conpty/x64/OpenConsole.exe \
             licenses/herdr-core/LICENSE; do

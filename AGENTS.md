@@ -34,7 +34,7 @@ go test -race ./...
 go build ./...
 ```
 
-When changing `install.sh`, `install.ps1`, `scripts/place.sh`, `scripts/fetch-herdr-core.sh`, `scripts/herdr-core.lock` or `agent-pane doctor`, also run (it downloads the pinned herdr-core once):
+When changing `install.sh`, `install.ps1`, `scripts/place.sh`, `scripts/integrations/`, `scripts/shell/`, `scripts/fetch-herdr-core.sh`, `scripts/herdr-core.lock` or `agent-pane doctor`, also run (it downloads the pinned herdr-core once):
 
 ```sh
 sh scripts/install_test.sh
@@ -60,6 +60,7 @@ npm --prefix extension run build
 - `skills/agent-pane/`: the canonical skill the installer installs for coding agents; see [README](README.md#agent-skill).
 - `agents/`: shipped agent definitions and `agents/enabled.json`; see [agents/README.md](agents/README.md).
 - `install.sh`, `install.ps1`: the release installer templates (POSIX sh; PowerShell for Windows); `release.yml` publishes them with the version set to the tag, and the repository copies refuse to run. `install.ps1` runs the archive's `agent-pane.exe place`, which does on Windows what `place.sh` does elsewhere; `scripts/install_ps1_test.ps1` tests it on the `go-windows` CI job.
-- `scripts/place.sh`, `scripts/instructions.md` (the `~/.config/agent-pane/AGENTS.md` block): place.sh puts a release-shaped folder in place (binary, manifests, LaunchAgent, skill, extension); shipped in every archive. `internal/cmd/doctor.go` checks the same paths, so change both.
+- `scripts/place.sh`: puts a release-shaped folder in place (binary, manifests, LaunchAgent, skill, extension, pane-tab integrations and shims); shipped in every archive. `internal/cmd/doctor.go` checks the same paths, so change both.
+- `scripts/integrations/`, `scripts/shell/`: the pane-tab context agent adapters point at, and the zsh and bash startup files that keep the shims folder first on `PATH` in pane tabs ([RFC 0005](docs/rfcs/0005-skill-delivery-in-pane-tabs.md)); shipped as `integrations/` and `shell/`. `internal/cmd/execagent.go` holds `exec-agent`, the shim dispatch and the shims folder.
 - `scripts/dev-install.sh`: builds a checkout and installs it with `place.sh`. `scripts/install_test.sh`: tests for all three.
 - `scripts/herdr-core.lock`, `scripts/fetch-herdr-core.sh`: the pinned private herdr-core (`libexec/hc`) each release and dev install carries, with its license files; `place.sh` installs it under `~/.local/share/agent-pane/` and `doctor` checks it against the lock.

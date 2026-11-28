@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -290,7 +291,7 @@ func helperEnv(base []string, pane, agent string) map[string]string {
 	if info, err := os.Stat(skillPath); err == nil && info.Mode().IsRegular() {
 		reserved[envSkillPath] = skillPath
 	}
-	return coreEnv(withSessionEnv(base, reserved))
+	return coreEnv(withShimsFirst(runtime.GOOS, withSessionEnv(base, reserved), shimsDir))
 }
 
 // waitHelper waits until the helper stops working, or timeout, and says

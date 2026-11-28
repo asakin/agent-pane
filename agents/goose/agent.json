@@ -1,5 +1,9 @@
 {
   "name": "Goose",
   "command": "goose",
-  "args": []
+  "args": [],
+  "pane": {
+    "env": { "GOOSE_MOIM_MESSAGE_FILE": "{data}/integrations/goose/turn.md" },
+    "yield": [{ "env": "GOOSE_MOIM_MESSAGE_FILE" }]
+  }
 }

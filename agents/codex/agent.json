@@ -1,5 +1,9 @@
 {
   "name": "Codex",
   "command": "codex",
-  "args": []
+  "args": [],
+  "pane": {
+    "args": ["-c", "developer_instructions={contextTOML}"],
+    "yield": [{ "toml": "${CODEX_HOME:-~/.codex}/config.toml", "key": "developer_instructions" }]
+  }
 }

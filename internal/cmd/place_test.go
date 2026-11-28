@@ -51,7 +51,9 @@ func TestPlaceWindowsInstallsAndIsIdempotent(t *testing.T) {
 		`agent-pane: updated %LOCALAPPDATA%\` + filepath.Join("agent-pane", "bin", "agent-pane.exe"),
 		`agent-pane: updated HKCU\Software\Google\Chrome\NativeMessagingHosts\com.agentpane.native`,
 		"agent-pane: updated the user Path",
-		`agent-pane: updated %USERPROFILE%\AGENTS.md`,
+		`agent-pane: updated %LOCALAPPDATA%\` + filepath.Join("agent-pane", "integrations"),
+		`agent-pane: updated %LOCALAPPDATA%\` + filepath.Join("agent-pane", "shell"),
+		`agent-pane: updated %LOCALAPPDATA%\` + filepath.Join("agent-pane", "shims"),
 		"agent-pane: installed agent-pane " + winTestVersion,
 	} {
 		if !strings.Contains(out, want) {
@@ -66,7 +68,12 @@ func TestPlaceWindowsInstallsAndIsIdempotent(t *testing.T) {
 		"libexec/conpty/x64/OpenConsole.exe":                 winTestConsole,
 		"release/agent-pane.exe":                             winTestBinary,
 		"release/README.md":                                  "readme\n",
-		"agents/enabled.json":                                `{"agents":{}}`,
+		"agents/enabled.json":                                winTestEnabled,
+		"integrations/context.md":                            winTestContext,
+		"integrations/cursor/rules/agent-pane.mdc":           "---\nalwaysApply: true\n---\n",
+		"shell/bash.sh":                                      "# bash\n",
+		"shell/zsh/.zshenv":                                  "# zsh\n",
+		"shims/demo.exe":                                     winTestBinary,
 		"skills/agent-pane/SKILL.md":                         "name: agent-pane\n",
 		"extensions/chrome/background.js":                    "//\n",
 		"licenses/herdr-core/THIRD-PARTY-NOTICES/conpty.txt": "MIT\n",
@@ -75,14 +82,24 @@ func TestPlaceWindowsInstallsAndIsIdempotent(t *testing.T) {
 			t.Errorf("%s = %q, want %q", rel, got, want)
 		}
 	}
-	if got := readString(t, filepath.Join(l.configDir, "AGENTS.md")); got != winInstructions {
-		t.Errorf("config AGENTS.md = %q", got)
+	// Pane-tab context comes from the integrations, not from instruction
+	// files in the home folder.
+	for _, path := range []string{
+		filepath.Join(l.home, "AGENTS.md"),
+		filepath.Join(l.home, "CLAUDE.md"),
+		filepath.Join(l.configDir, "AGENTS.md"),
+	} {
+		if exists(path) {
+			t.Errorf("%s was written", path)
+		}
 	}
-	if got := readString(t, filepath.Join(l.home, "AGENTS.md")); got != winInstructions {
-		t.Errorf("~/AGENTS.md = %q", got)
+	// One shim per enabled agent with a pane adapter, and nothing else.
+	shims, _ := os.ReadDir(filepath.Join(l.dataDir, "shims"))
+	if len(shims) != 1 || shims[0].Name() != "demo.exe" {
+		t.Errorf("shims holds %v, want only demo.exe", shims)
 	}
-	if got, want := readString(t, filepath.Join(l.home, "CLAUDE.md")), managedStart+"\n@AGENTS.md\n"+managedEnd+"\n"; got != want {
-		t.Errorf("~/CLAUDE.md = %q, want %q", got, want)
+	if problem := checkShims(filepath.Join(l.dataDir, "shims"), l.binary, "windows", l.agents()); problem != "" {
+		t.Error(problem)
 	}
 	for _, dir := range []string{".agents", ".claude"} {
 		copyDir := filepath.Join(l.home, dir, "skills", "agent-pane")
@@ -267,22 +284,23 @@ func TestPlaceWindowsKeepsPathsAndFilesThatAreNotOurs(t *testing.T) {
 	}
 	theirs := "# My notes\n"
 	putFile(t, filepath.Join(l.home, "AGENTS.md"), theirs)
+	putFile(t, filepath.Join(l.home, "CLAUDE.md"), theirs)
 	putFile(t, filepath.Join(l.home, ".claude", "skills", "agent-pane", "SKILL.md"), "my own skill\n")
 
 	_, errOut := placeOnce(t, l, src, reg)
 	if reg.pathSet {
 		t.Errorf("user Path rewritten although it names the bin folder: %q", reg.path)
 	}
-	if got := readString(t, filepath.Join(l.home, "AGENTS.md")); got != theirs {
-		t.Errorf("~/AGENTS.md without a block changed to %q", got)
+	for _, name := range []string{"AGENTS.md", "CLAUDE.md"} {
+		if got := readString(t, filepath.Join(l.home, name)); got != theirs {
+			t.Errorf("~/%s changed to %q", name, got)
+		}
 	}
 	if got := readString(t, filepath.Join(l.home, ".claude", "skills", "agent-pane", "SKILL.md")); got != "my own skill\n" {
 		t.Errorf("a skill folder that is not ours changed to %q", got)
 	}
-	for _, want := range []string{"AGENTS.md has no Agent Pane block; left unchanged", "is not Agent Pane's; left unchanged"} {
-		if !strings.Contains(errOut, want) {
-			t.Errorf("stderr lacks %q:\n%s", want, errOut)
-		}
+	if !strings.Contains(errOut, "is not Agent Pane's; left unchanged") || strings.Contains(errOut, "AGENTS.md") {
+		t.Errorf("stderr: %s", errOut)
 	}
 }
 
@@ -431,35 +449,6 @@ func TestPlaceWindowsRefuses(t *testing.T) {
 			t.Error("an incomplete release was kept")
 		}
 	})
-	t.Run("start marker without end", func(t *testing.T) {
-		l := windowsTestLayout(t)
-		src := t.TempDir()
-		writeWindowsRelease(t, src)
-		putFile(t, filepath.Join(l.home, "CLAUDE.md"), managedStart+"\n")
-		p, _, _ := testPlacer(t, l, src, newFakeRegistry())
-		if err := p.run(); err == nil || !strings.Contains(err.Error(), "no end marker") {
-			t.Fatalf("err = %v", err)
-		}
-	})
-	for name, text := range map[string]string{
-		"start marker after a block":  "mine\n" + managedStart + "\nold\n" + managedEnd + "\nmore of mine\n" + managedStart + "\nkeep me\n",
-		"end marker before the start": "mine\n" + managedEnd + "\nkeep me\n" + managedStart + "\n",
-		"start marker inside a block": managedStart + "\n" + managedStart + "\n" + managedEnd + "\nkeep me\n",
-	} {
-		t.Run(name, func(t *testing.T) {
-			l := windowsTestLayout(t)
-			src := t.TempDir()
-			writeWindowsRelease(t, src)
-			putFile(t, filepath.Join(l.home, "AGENTS.md"), text)
-			p, _, _ := testPlacer(t, l, src, newFakeRegistry())
-			if err := p.run(); err == nil || !strings.Contains(err.Error(), "left unchanged") {
-				t.Fatalf("err = %v", err)
-			}
-			if got := readString(t, filepath.Join(l.home, "AGENTS.md")); got != text {
-				t.Errorf("AGENTS.md changed to %q", got)
-			}
-		})
-	}
 	t.Run("doctor fails", func(t *testing.T) {
 		l := windowsTestLayout(t)
 		src := t.TempDir()
@@ -470,33 +459,6 @@ func TestPlaceWindowsRefuses(t *testing.T) {
 			t.Fatalf("err = %v, output %q", err, out)
 		}
 	})
-}
-
-func TestReplaceManagedBlock(t *testing.T) {
-	cases := []struct{ name, in, want string }{
-		{"block in the middle",
-			"before\n" + managedStart + "\nold\n" + managedEnd + "\nafter\n",
-			"before\n" + managedStart + "\nnew\n" + managedEnd + "\nafter\n"},
-		{"no trailing newline",
-			managedStart + "\nold\n" + managedEnd,
-			managedStart + "\nnew\n" + managedEnd + "\n"},
-		{"CRLF file",
-			"before\r\n" + managedStart + "\r\nold\r\n" + managedEnd + "\r\nafter\r\n",
-			"before\r\n" + managedStart + "\nnew\n" + managedEnd + "\nafter\r\n"},
-		{"two blocks",
-			managedStart + "\na\n" + managedEnd + "\nmid\n" + managedStart + "\nb\n" + managedEnd + "\n",
-			managedStart + "\nnew\n" + managedEnd + "\nmid\n" + managedStart + "\nnew\n" + managedEnd + "\n"},
-		{"marker inside a line is not a block",
-			"x " + managedStart + "\n",
-			"x " + managedStart + "\n"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := replaceManagedBlock(tc.in, managedStart+"\nnew\n"+managedEnd); got != tc.want {
-				t.Errorf("got %q, want %q", got, tc.want)
-			}
-		})
-	}
 }
 
 func TestPathHelpers(t *testing.T) {

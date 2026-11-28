@@ -30,7 +30,7 @@ func TestDoctorWindowsHealthyInstall(t *testing.T) {
 		}
 	}
 	items := statuses(results)
-	for _, item := range []string{"release", "binary", "native host", "manifest", "core", "core licenses", "core isolation", "PATH", "instructions", "agent catalog", "skill", "skill copy", "extension"} {
+	for _, item := range []string{"release", "binary", "native host", "manifest", "core", "core licenses", "core isolation", "PATH", "integrations", "shims", "agent catalog", "skill", "skill copy", "extension"} {
 		if items[item] != checkOK {
 			t.Errorf("no ok %s check", item)
 		}
@@ -130,8 +130,27 @@ func TestDoctorWindowsFindsProblems(t *testing.T) {
 		{name: "skill copy stale", item: "skill copy", want: checkFail, damage: func(t *testing.T, l installLayout, _ *fakeRegistry) {
 			putFile(t, filepath.Join(l.home, ".claude", "skills", "agent-pane", "SKILL.md"), "stale")
 		}},
-		{name: "instructions changed", item: "instructions", want: checkFail, damage: func(t *testing.T, l installLayout, _ *fakeRegistry) {
-			putFile(t, filepath.Join(l.configDir, "AGENTS.md"), "")
+		{name: "integrations context changed", item: "integrations", want: checkFail, damage: func(t *testing.T, l installLayout, _ *fakeRegistry) {
+			putFile(t, filepath.Join(l.dataDir, "integrations", "context.md"), "edited")
+		}},
+		{name: "shell startup file missing", item: "integrations", want: checkFail, damage: func(t *testing.T, l installLayout, _ *fakeRegistry) {
+			os.Remove(filepath.Join(l.dataDir, "shell", "bash.sh"))
+		}},
+		{name: "shim missing", item: "shims", want: checkFail, damage: func(t *testing.T, l installLayout, _ *fakeRegistry) {
+			os.Remove(filepath.Join(l.dataDir, "shims", "demo.exe"))
+		}},
+		{name: "extra shim", item: "shims", want: checkFail, damage: func(t *testing.T, l installLayout, _ *fakeRegistry) {
+			putFile(t, filepath.Join(l.dataDir, "shims", "plain.exe"), winTestBinary)
+		}},
+		{name: "shim is another program", item: "shims", want: checkFail, damage: func(t *testing.T, l installLayout, _ *fakeRegistry) {
+			shim := filepath.Join(l.dataDir, "shims", "demo.exe")
+			os.Remove(shim)
+			putFile(t, shim, "other program")
+		}},
+		{name: "shim as a byte-identical copy", item: "shims", want: checkOK, damage: func(t *testing.T, l installLayout, _ *fakeRegistry) {
+			shim := filepath.Join(l.dataDir, "shims", "demo.exe")
+			os.Remove(shim)
+			putFile(t, shim, winTestBinary)
 		}},
 		{name: "extension stale", item: "extension", want: checkFail, damage: func(t *testing.T, l installLayout, _ *fakeRegistry) {
 			putFile(t, filepath.Join(l.dataDir, "extensions", "chrome", "background.js"), "old")

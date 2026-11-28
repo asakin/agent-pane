@@ -1,5 +1,8 @@
 {
   "name": "Claude",
   "command": "claude",
-  "args": []
+  "args": [],
+  "pane": {
+    "args": ["--append-system-prompt", "{contextText}"]
+  }
 }

@@ -2,8 +2,8 @@
 # Puts an Agent Pane release in place on this machine. The release is the
 # folder this script sits in, laid out like a release archive:
 #
-#   agent-pane  place.sh  instructions.md  extensions/chrome/  agents/
-#   skills/agent-pane/  libexec/hc  herdr-core.lock  licenses/herdr-core/
+#   agent-pane  place.sh  extensions/chrome/  agents/  skills/agent-pane/
+#   integrations/  shell/  libexec/hc  herdr-core.lock  licenses/herdr-core/
 #
 # install.sh runs it from a downloaded archive, scripts/dev-install.sh from a
 # checkout build, and `agent-pane doctor --fix` from the installed copy in
@@ -34,7 +34,6 @@ dest="$bin_dir/agent-pane"
 data_dir="$home/.local/share/agent-pane"
 release="$data_dir/release"
 host="$data_dir/native_messaging_host"
-config_dir="$home/.config/agent-pane"
 # The bundled herdr-core binary. Only Agent Pane runs it: it is never put on
 # PATH or at ~/.local/bin/hc, where a person's own Herdr install lives.
 core="$data_dir/libexec/hc"
@@ -91,7 +90,8 @@ check_layout() {
 	[ -f "$src/place.sh" ] || fail "$src has no place.sh"
 	[ -f "$src/agents/enabled.json" ] || fail "$src has no agent catalog"
 	[ -s "$src/skills/agent-pane/SKILL.md" ] || fail "$src has no agent-pane skill"
-	[ -s "$src/instructions.md" ] || fail "$src has no instructions.md"
+	[ -s "$src/integrations/context.md" ] || fail "$src has no integrations/context.md"
+	[ -s "$src/shell/bash.sh" ] || fail "$src has no shell startup files"
 	[ -f "$src/extensions/chrome/manifest.json" ] || fail "$src has no Chrome extension"
 	[ -f "$src/libexec/hc" ] || fail "$src has no bundled herdr-core (libexec/hc)"
 	[ -s "$src/herdr-core.lock" ] || fail "$src has no herdr-core.lock"
@@ -301,66 +301,6 @@ ensure_path() {
 	updated "$rc (added ~/.local/bin to PATH)"
 }
 
-claude_body() {
-	cat <<'EOF'
-<!-- agent-pane:start -->
-@AGENTS.md
-<!-- agent-pane:end -->
-EOF
-}
-
-# upsert_managed replaces the Agent Pane block in a file the person owns, and
-# creates the file when it does not exist.
-upsert_managed() {
-	file=$1
-	body=$2
-	if [ ! -e "$file" ]; then
-		printf '%s\n' "$body" >"$file"
-		updated "$file"
-		return 0
-	fi
-	if [ -L "$file" ]; then
-		echo "agent-pane: $file is a symlink; left unchanged" >&2
-		return 0
-	fi
-	if ! grep -q '<!-- agent-pane:start -->' "$file"; then
-		echo "agent-pane: $file has no Agent Pane block; left unchanged" >&2
-		return 0
-	fi
-	if ! grep -q '<!-- agent-pane:end -->' "$file"; then
-		fail "$file has a start marker and no end marker"
-	fi
-	body_file=$(mktemp)
-	out_file=$(mktemp)
-	printf '%s\n' "$body" >"$body_file"
-	awk '
-		BEGIN { replaced = 0 }
-		$0 == "<!-- agent-pane:start -->" && replaced == 0 {
-			while ((getline line < body) > 0) print line
-			close(body)
-			replaced = 1
-			next
-		}
-		replaced == 1 && $0 != "<!-- agent-pane:end -->" { next }
-		replaced == 1 && $0 == "<!-- agent-pane:end -->" { replaced = 0; next }
-		{ print }
-	' body="$body_file" "$file" >"$out_file"
-	if write_if_changed "$file" <"$out_file"; then
-		updated "$file"
-	fi
-	rm -f "$body_file" "$out_file"
-}
-
-write_instructions() {
-	mkdir -p "$config_dir"
-	if write_if_changed "$config_dir/AGENTS.md" <"$release/instructions.md"; then
-		updated "$config_dir/AGENTS.md"
-	fi
-	body=$(cat "$release/instructions.md")
-	upsert_managed "$home/AGENTS.md" "$body"
-	upsert_managed "$home/CLAUDE.md" "$(claude_body)"
-}
-
 # sync_tree makes $2 a copy of $1, swapping in a complete copy.
 sync_tree() {
 	if same_tree "$1" "$2"; then
@@ -378,6 +318,23 @@ sync_agents() {
 	if sync_tree "$release/agents" "$data_dir/agents"; then
 		updated "$data_dir/agents"
 	fi
+}
+
+# The pane-tab context the agent adapters point at, and the startup files
+# pane tabs start zsh and bash with (docs/rfcs/0005).
+sync_integrations() {
+	if sync_tree "$release/integrations" "$data_dir/integrations"; then
+		updated "$data_dir/integrations"
+	fi
+	if sync_tree "$release/shell" "$data_dir/shell"; then
+		updated "$data_dir/shell"
+	fi
+}
+
+# One link to the binary per enabled agent with an adapter, named after its
+# command; the host rebuilds it too when config.json turns agents on or off.
+write_shims() {
+	"$dest" refresh-shims || fail "could not write $data_dir/shims"
 }
 
 sync_extension() {
@@ -431,8 +388,9 @@ write_host
 write_manifests
 write_launchd
 ensure_path
-write_instructions
 sync_agents
+sync_integrations
+write_shims
 sync_skill
 sync_extension
 

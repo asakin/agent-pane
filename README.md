@@ -66,7 +66,7 @@ foreach ($d in "$env:USERPROFILE\.claude\skills\agent-pane", "$env:USERPROFILE\.
 Remove-Item -LiteralPath $data -Recurse -Force
 ```
 
-Your config in `%USERPROFILE%\.config\agent-pane\` and the Agent Pane block in `%USERPROFILE%\AGENTS.md` and `CLAUDE.md` are left for you to remove.
+Your config in `%USERPROFILE%\.config\agent-pane\` is left for you to remove, as is an Agent Pane block that an earlier version wrote into `%USERPROFILE%\AGENTS.md` and `CLAUDE.md`.
 
 ## Updating
 
@@ -84,7 +84,7 @@ curl -fsSL https://github.com/asakin/agent-pane/releases/download/v0.3.0/install
 
 ## Checking and repairing an install
 
-`agent-pane doctor` checks the files the installer owns against the installed release and reports each one, including that the bundled herdr-core has the pinned version and checksum and is not reachable as `hc` on `PATH`; `~/AGENTS.md` and `~/CLAUDE.md` are yours and are not checked. `agent-pane doctor --fix` puts the installed release back in place when a check fails. It uses only the copy in `~/.local/share/agent-pane/release`, downloads nothing, and does not change the version.
+`agent-pane doctor` checks the files the installer owns against the installed release and reports each one, including that the bundled herdr-core has the pinned version and checksum and is not reachable as `hc` on `PATH`, and that the shims folder holds one link to the installed binary for each enabled agent with a pane-tab adapter. `agent-pane doctor --fix` puts the installed release back in place when a check fails. It uses only the copy in `~/.local/share/agent-pane/release`, downloads nothing, and does not change the version.
 
 ### Updating
 
@@ -109,6 +109,8 @@ Run the install command again, then click reload on the Agent Pane card in `chro
 ### Agent skill
 
 The installer also installs a skill that tells coding agents they are inside Agent Pane and what `agent-pane page` offers. It goes into `~/.local/share/agent-pane/skills/agent-pane/`, with copies in `~/.claude/skills/agent-pane/` (Claude Code) and `~/.agents/skills/agent-pane/` (Codex, Pi, OpenCode, Goose, Cursor). Running the installer again refreshes those copies; a folder you created there yourself is left alone. To remove the skill, delete the folders.
+
+An agent started in a pane tab, from the launcher or typed in the pane tab's shell, is told when it starts that it runs in Agent Pane and should run `agent-pane --skill` before answering about the page beside it ([RFC 0005](docs/rfcs/0005-skill-delivery-in-pane-tabs.md)). Each shipped agent definition has a `pane` adapter that says how its agent is given that context (Claude Code and Pi through `--append-system-prompt`, Codex through `-c developer_instructions=`, OpenCode through `OPENCODE_CONFIG_CONTENT`, Goose through `GOOSE_MOIM_MESSAGE_FILE`, Cursor through a `--plugin-dir` rule), and `agent-pane exec-agent` applies it. The launcher starts agents through it, and in a pane tab `~/.local/share/agent-pane/shims` is first on `PATH`, so `command -v claude` names a link to `agent-pane` there that runs your own `claude`, the first one on `PATH` after the shims folder, with the adapter's arguments before yours. To keep that folder first after your shell's startup files, pane tabs start zsh, bash and fish through a short Agent Pane startup file (in `~/.local/share/agent-pane/shell/`) that runs your own files as usual. Codex's adapter steps aside when your `config.toml` sets `developer_instructions`, and OpenCode's and Goose's when you set their variable yourself. An agent run in another terminal, or by an absolute path, is not affected. Agent Pane does not write into your `AGENTS.md` or `CLAUDE.md` files or into any agent's config.
 
 `agent-pane --skill` prints the installed skill. The side panel's **Teach agent** button, beside Send tab, types `Run agent-pane --skill and follow what it prints for the rest of this session.` into the selected pane tab and presses Enter, for an agent that did not load the skill on its own.
 
