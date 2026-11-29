@@ -17,7 +17,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"agent-pane/internal/herdrcore"
+	"github.com/asakin/agent-pane/internal/herdrcore"
 )
 
 // Teamwork: a program in a Durable pane tab starts helpers in the

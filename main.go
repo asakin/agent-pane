@@ -3,7 +3,7 @@ package main
 import (
 	"os"
 
-	"agent-pane/internal/cmd"
+	"github.com/asakin/agent-pane/internal/cmd"
 )
 
 var (

@@ -33,6 +33,7 @@ export default defineConfig({
         version: manifestVersion(),
         // Page code runs only via scripting.executeScript from an extension
         // action. No content_scripts and no externally_connectable (AGENTS.md).
+        action: { default_title: "Agent Pane" },
         permissions: [
             "nativeMessaging",
             "scripting",

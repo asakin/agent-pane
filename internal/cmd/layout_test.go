@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"agent-pane/internal/herdrcore"
+	"github.com/asakin/agent-pane/internal/herdrcore"
 )
 
 func newLayoutHarness(t *testing.T, core *fakeCore, browser string) *nativeHarness {

@@ -405,7 +405,7 @@ async function main() {
         return;
     }
 
-    // Ephemeral: terminal.html / popup / ?app= — no strip, no window state.
+    // Ephemeral: terminal.html / ?app= — no strip, no window state.
     if (isEphemeralLaunch()) {
         await loadTerminalFont(xtermResp.result);
         await runSingleTerminal(anchor, xtermResp.result);

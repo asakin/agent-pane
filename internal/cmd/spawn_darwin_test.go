@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"agent-pane/internal/peercred"
+	"github.com/asakin/agent-pane/internal/peercred"
 	"github.com/aymanbagabas/go-pty"
 )
 

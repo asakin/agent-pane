@@ -8,7 +8,7 @@ import (
 	"os"
 	"sync"
 
-	"agent-pane/internal/scrollback"
+	"github.com/asakin/agent-pane/internal/scrollback"
 	"github.com/aymanbagabas/go-pty"
 )
 

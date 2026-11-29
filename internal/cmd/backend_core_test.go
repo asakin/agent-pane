@@ -25,8 +25,8 @@ import (
 	"testing"
 	"time"
 
-	"agent-pane/internal/herdrcore"
-	"agent-pane/internal/jsonrpc"
+	"github.com/asakin/agent-pane/internal/herdrcore"
+	"github.com/asakin/agent-pane/internal/jsonrpc"
 	"github.com/gorilla/websocket"
 )
 

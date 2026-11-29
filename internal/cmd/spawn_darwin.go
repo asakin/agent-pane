@@ -13,8 +13,8 @@ import (
 	"syscall"
 	"time"
 
-	"agent-pane/internal/herdrcore"
-	"agent-pane/internal/peercred"
+	"github.com/asakin/agent-pane/internal/herdrcore"
+	"github.com/asakin/agent-pane/internal/peercred"
 	"github.com/aymanbagabas/go-pty"
 	"github.com/spf13/cobra"
 )

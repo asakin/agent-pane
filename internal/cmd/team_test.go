@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"agent-pane/internal/herdrcore"
+	"github.com/asakin/agent-pane/internal/herdrcore"
 )
 
 // fakeTeamCore is a core holding terminals by address, recording the calls

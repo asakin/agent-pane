@@ -16,7 +16,7 @@ import (
 	"time"
 	"unicode"
 
-	"agent-pane/internal/herdrcore"
+	"github.com/asakin/agent-pane/internal/herdrcore"
 )
 
 // The layout document (RFC 0004) records how Durable pane tabs are arranged:

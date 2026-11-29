@@ -12,7 +12,7 @@ const ID = "eakooboihfgnikdhdldcmoiafgioeglm";
 const ORIGIN = `chrome-extension://${ID}/`;
 
 test("the extension's own pages are answered", () => {
-    for (const page of ["sidepanel.html", "options.html", "popup.html", "terminal.html?app=pi"]) {
+    for (const page of ["sidepanel.html", "options.html", "terminal.html?app=pi"]) {
         assert.equal(isOwnExtensionPage({ id: ID, url: ORIGIN + page }, ID, ORIGIN), true, page);
     }
 });

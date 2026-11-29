@@ -32,6 +32,8 @@ Notable changes to Agent Pane, newest first. The format follows [Keep a Changelo
 
 ### Fixed
 
+- The Chrome toolbar action opens the side panel directly.
+
 - Local extension builds report the latest reachable release tag and the number of commits since it.
 
 - The launcher, settings, and page-read prompts follow the selected terminal theme, including its dark-mode override.

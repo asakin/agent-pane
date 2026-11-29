@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"agent-pane/internal/jsonrpc"
+	"github.com/asakin/agent-pane/internal/jsonrpc"
 	"github.com/spf13/cobra"
 )
 

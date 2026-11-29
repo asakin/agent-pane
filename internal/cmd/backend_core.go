@@ -16,7 +16,7 @@ import (
 	"syscall"
 	"time"
 
-	"agent-pane/internal/herdrcore"
+	"github.com/asakin/agent-pane/internal/herdrcore"
 )
 
 // The Options setting that picks the backend new sessions run in. Durable,

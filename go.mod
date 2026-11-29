@@ -1,4 +1,4 @@
-module agent-pane
+module github.com/asakin/agent-pane
 
 go 1.27.3
 

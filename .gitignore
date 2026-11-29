@@ -1,10 +1,6 @@
 # macos
 .DS_Store
 
-# oranda
-/public/
-
-/agent-pane.json
 /dist/
 /completions/
 /bin/
@@ -14,6 +10,19 @@
 # extension
 extension/node_modules/
 extension/dist/
+extension/.wxt/
+extension/.output/
+extension/web-ext.config.ts
+extension/stats.html
+extension/stats-*.json
+*.log
+
+# Local credentials and agent settings
+.env*
+!.env.example
+*.pem
+*.p12
+.claude/
 
 # local agent instructions
 AGENTS.local.md
