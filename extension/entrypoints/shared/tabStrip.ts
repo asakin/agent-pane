@@ -185,6 +185,130 @@ export function renderTabList(
         rest.remove();
         rest = next;
     }
+    fitTabs(list, state.activeId);
+}
+
+const overviewButtons = new WeakMap<HTMLElement, HTMLButtonElement>();
+const shownActive = new WeakMap<HTMLElement, string>();
+
+/**
+ * Keeps every pane tab reachable when they do not fit: the strip scrolls
+ * sideways (a vertical wheel scrolls it too), a newly active pane tab is
+ * scrolled into sight, and a button after the strip lists them all.
+ */
+function fitTabs(list: HTMLElement, activeId: string) {
+    let button = overviewButtons.get(list);
+    if (!button) {
+        button = createOverviewButton(list);
+        overviewButtons.set(list, button);
+        list.addEventListener("wheel", (e) => {
+            if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                list.scrollLeft += e.deltaY;
+                e.preventDefault();
+            }
+        }, { passive: false });
+        const view = list.ownerDocument.defaultView as (Window & typeof globalThis) | null;
+        if (view && typeof view.ResizeObserver === "function") {
+            new view.ResizeObserver(() => showOverviewWhenCrowded(list)).observe(list);
+        }
+    }
+    if (!button.isConnected && list.parentElement) {
+        list.after(button);
+    }
+    if (shownActive.get(list) !== activeId) {
+        shownActive.set(list, activeId);
+        tabButtons(list).find((tab) => tab.dataset.tabId === activeId)?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    }
+    showOverviewWhenCrowded(list);
+}
+
+function showOverviewWhenCrowded(list: HTMLElement) {
+    const button = overviewButtons.get(list);
+    if (!button) {
+        return;
+    }
+    const crowded = list.scrollWidth > list.clientWidth + 1;
+    button.hidden = !crowded;
+    list.parentElement?.classList.toggle("at-tabs--crowded", crowded);
+}
+
+function createOverviewButton(list: HTMLElement): HTMLButtonElement {
+    const button = list.ownerDocument.createElement("button");
+    button.type = "button";
+    button.className = "at-tabs__overview-button";
+    button.textContent = "⌄";
+    button.title = "All pane tabs";
+    button.setAttribute("aria-label", "All pane tabs");
+    button.setAttribute("aria-haspopup", "menu");
+    button.hidden = true;
+    button.addEventListener("click", () => {
+        openTabOverview(list);
+    });
+    return button;
+}
+
+/**
+ * Opens a menu of every pane tab in the strip, in order, with its status
+ * and full name; choosing one selects it. Returns the menu.
+ */
+export function openTabOverview(list: HTMLElement): HTMLElement {
+    const doc = list.ownerDocument;
+    doc.querySelector(".at-tabs__overview")?.remove();
+    const menu = doc.createElement("div");
+    menu.className = "at-tabs__overview";
+    menu.setAttribute("role", "menu");
+
+    const close = () => {
+        menu.remove();
+        doc.removeEventListener("pointerdown", onOutside, true);
+        doc.removeEventListener("keydown", onKey, true);
+    };
+    const onOutside = (e: Event) => {
+        if (!menu.contains(e.target as Node)) {
+            close();
+        }
+    };
+    const onKey = (e: Event) => {
+        if ((e as KeyboardEvent).key === "Escape") {
+            close();
+        }
+    };
+
+    for (const tab of tabButtons(list)) {
+        const id = tab.dataset.tabId ?? "";
+        const item = doc.createElement("button");
+        item.type = "button";
+        item.className = "at-tabs__overview-item"
+            + (tab.classList.contains("at-tabs__tab--active") ? " at-tabs__overview-item--active" : "");
+        item.setAttribute("role", "menuitem");
+        item.dataset.tabId = id;
+        const dot = tab.querySelector(".at-tabs__status");
+        if (dot && !(dot as HTMLElement).hidden) {
+            item.appendChild(dot.cloneNode(true));
+        }
+        const label = doc.createElement("span");
+        label.className = "at-tabs__overview-label";
+        label.textContent = tab.title || tab.querySelector(".at-tabs__label")?.textContent || id;
+        item.appendChild(label);
+        item.addEventListener("click", () => {
+            close();
+            listHandlers.get(list)?.onSelect(id);
+            tab.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+        });
+        menu.appendChild(item);
+    }
+
+    const anchor = overviewButtons.get(list) ?? list;
+    const r = anchor.getBoundingClientRect?.();
+    if (r) {
+        menu.style.top = `${r.bottom + 4}px`;
+        menu.style.right = `${Math.max(8, (doc.documentElement.clientWidth || 0) - r.right)}px`;
+    }
+    doc.body.appendChild(menu);
+    doc.addEventListener("pointerdown", onOutside, true);
+    doc.addEventListener("keydown", onKey, true);
+    (menu.querySelector(".at-tabs__overview-item--active") as HTMLElement | null)?.focus?.();
+    return menu;
 }
 
 function createTabButton(list: HTMLElement, id: string, handlers: TabStripHandlers): HTMLElement {
