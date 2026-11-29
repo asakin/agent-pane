@@ -32,6 +32,8 @@ Notable changes to Agent Pane, newest first. The format follows [Keep a Changelo
 
 ### Fixed
 
+- Local extension builds report the latest reachable release tag and the number of commits since it.
+
 - The launcher, settings, and page-read prompts follow the selected terminal theme, including its dark-mode override.
 
 - A new Durable pane tab that takes longer than five seconds to start, as the first one after a reboot can while the bundled core starts, no longer shows as failed while its program starts anyway, which a second try would run twice. With the bundled core missing, the side panel can again replace saved pane tabs instead of waiting for Durable pane tabs that cannot be running.

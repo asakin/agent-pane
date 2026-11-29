@@ -17,6 +17,7 @@ cd "$root"
 go build -buildvcs=false -o bin/agent-pane .
 # install, not ci: a no-op when node_modules already matches the lockfile.
 npm --prefix extension install
+# The WXT build derives the extension version from the checkout’s release tags.
 npm --prefix extension run build
 platform="$(go env GOOS)_$(go env GOARCH)"
 sh scripts/fetch-herdr-core.sh "$platform" "bin/herdr-core/$platform"
