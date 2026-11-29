@@ -1362,16 +1362,18 @@ body.at-options {
     background: var(--pane-forest);
     color: var(--pane-ink);
 }
-.at-pane .at-brand {
-    border-bottom: 1px solid var(--pane-line);
-}
 .at-brand__mark {
     width: 26px;
     height: 26px;
     background: var(--pane-accent);
     mask: url("/icon/32.png") center / contain no-repeat;
 }
-.at-pane .at-brand__local { color: var(--pane-muted); }
+.at-footer__backend {
+    flex: none;
+    color: var(--pane-muted);
+    font: 11px ui-monospace, Menlo, monospace;
+}
+.at-footer__backend:empty { display: none; }
 .at-pane .at-tabs {
     background: var(--pane-paper);
     border-color: var(--pane-line);
