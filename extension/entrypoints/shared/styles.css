@@ -67,6 +67,7 @@ body.at-options {
     --at-launcher-width: 52px;
     --at-fontsize-width: 44px;
     --at-settings-width: 28px;
+    --at-split-width: 28px;
     flex: 0 0 auto;
     display: flex;
     align-items: stretch;
@@ -88,7 +89,7 @@ body.at-options {
     display: flex;
     flex: 0 1 auto;
     width: max-content;
-    max-width: calc(100% - var(--at-launcher-width) - var(--at-fontsize-width) - var(--at-settings-width));
+    max-width: calc(100% - var(--at-launcher-width) - var(--at-fontsize-width) - var(--at-split-width) - var(--at-settings-width));
     min-width: 0;
     overflow-x: auto;
     overflow-y: hidden;
@@ -192,6 +193,11 @@ body.at-options {
         animation: none;
         border-right-color: #2f80ed;
     }
+}
+
+/* In a split, the pane tab shown beside the focused one. */
+.at-tabs__tab--shown {
+    box-shadow: inset 0 -2px 0 rgba(26, 115, 232, 0.45);
 }
 
 .at-tabs__tab--attention {
@@ -414,6 +420,39 @@ body.at-options {
 }
 
 .at-fontsize__button:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+
+/* Split horizontally / Single view, between font size and Settings. */
+.at-split {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--at-split-width);
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-left: 1px solid rgba(0, 0, 0, 0.12);
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+
+    @media (prefers-color-scheme: dark) {
+        border-left-color: rgba(255, 255, 255, 0.12);
+    }
+}
+
+.at-split:hover:not(:disabled) {
+    background: rgba(0, 0, 0, 0.06);
+
+    @media (prefers-color-scheme: dark) {
+        background: rgba(255, 255, 255, 0.08);
+    }
+}
+
+.at-split:disabled {
     opacity: 0.35;
     cursor: default;
 }
@@ -675,6 +714,65 @@ div#terminal {
     min-height: 0;
     width: 100%;
     position: relative;
+}
+
+/* The side panel's terminal views: one, or two stacked in a split. */
+div#terminal.at-views {
+    display: flex;
+    flex-direction: column;
+}
+
+.at-view {
+    flex: 1 1 0;
+    min-height: 0;
+    position: relative;
+}
+
+.at-view[hidden] {
+    display: none;
+}
+
+/* The focused view of a split; typing and Send tab go to it. */
+.at-views--split .at-view {
+    border-left: 3px solid transparent;
+}
+
+.at-views--split .at-view--focused {
+    border-left-color: #1a73e8;
+
+    @media (prefers-color-scheme: dark) {
+        border-left-color: #8ab4f8;
+    }
+}
+
+.at-split__divider {
+    flex: 0 0 5px;
+    cursor: row-resize;
+    touch-action: none;
+    background: #d0d0d0;
+    border-top: 2px solid #f0f0f0;
+    border-bottom: 2px solid #f0f0f0;
+    box-sizing: border-box;
+
+    @media (prefers-color-scheme: dark) {
+        background: #3a3a3a;
+        border-color: #1d1f21;
+    }
+}
+
+.at-split__divider[hidden] {
+    display: none;
+}
+
+.at-split__divider:hover,
+.at-split__divider:focus-visible,
+.at-split__divider--dragging {
+    background: #1a73e8;
+    outline: none;
+
+    @media (prefers-color-scheme: dark) {
+        background: #8ab4f8;
+    }
 }
 
 /* Side-panel status bar: which Chrome tab the active agent tab tracks. */

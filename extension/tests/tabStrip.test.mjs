@@ -285,3 +285,20 @@ test("double-clicking a pane tab edits its name: Enter saves, Escape cancels", (
     b.querySelector(".at-tabs__close").dispatchEvent(new document.defaultView.Event("dblclick", { bubbles: true }));
     assert.equal(field(), null);
 });
+
+test("in a split, the pane tab beside the focused one is marked shown and draws no attention", () => {
+    const { list, handlers } = setup();
+    const statuses = new Map([["b", { state: "blocked", kind: "permission" }], ["c", { state: "blocked", kind: "permission" }]]);
+    const split = { ...state("a", "a", "b", "c"), split: { top: "a", bottom: "b", ratio: 0.5 } };
+    renderTabList(list, split, new Map(), handlers, statuses);
+    const [a, b, c] = list.children;
+    assert.equal(a.className, "at-tabs__tab at-tabs__tab--active");
+    assert.equal(b.className, "at-tabs__tab at-tabs__tab--shown");
+    assert.equal(c.className, "at-tabs__tab at-tabs__tab--attention");
+});
+
+test("moving and renaming a pane tab keep the split", () => {
+    const split = { ...state("a", "a", "b", "c"), split: { top: "a", bottom: "b", ratio: 0.5 } };
+    assert.deepEqual(moveTab(split, "c", 0).split, split.split);
+    assert.deepEqual(setTabName(split, "b", "logs").split, split.split);
+});
