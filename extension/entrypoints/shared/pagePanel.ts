@@ -156,6 +156,7 @@ export function createApprovalPrompts(anchor: HTMLElement, terminalName: (tty: s
         }
         const title = document.createElement("div");
         title.className = "at-approve__title";
+        title.id = "approve-title";
         title.textContent = `${ask.agent || terminalName(ask.tty)} wants to read a Chrome tab`;
         const tab = document.createElement("div");
         tab.className = "at-approve__tab";

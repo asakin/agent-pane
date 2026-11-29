@@ -14,6 +14,7 @@ Notable changes to Agent Pane, newest first. The format follows [Keep a Changelo
 
 ### Changed
 
+- The side panel shows the selected pane tab’s terminal backend and has a new tab strip, searchable agent launcher, and page-read approval card. Options groups settings by task and previews terminal colors and font size before saving.
 - Agent Pane has a new teal icon in the Chrome toolbar and README.
 - The installer no longer writes an Agent Pane block into `~/AGENTS.md` and `~/CLAUDE.md`, or `~/.config/agent-pane/AGENTS.md`. A block an earlier version wrote is left for you to remove. Pane tabs start zsh, bash and fish through a short Agent Pane startup file that runs your own startup files, then puts the shims folder first on `PATH` again.
 - Durable is the default terminal backend and no longer a preview: new pane tabs run in the bundled core and keep running when Chrome quits, the extension reloads or Agent Pane updates. Built-in stays available under **Terminal backend** in Options, and a `config.json` that already sets `"terminalBackend": "builtin"` keeps it.

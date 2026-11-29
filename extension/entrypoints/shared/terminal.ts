@@ -501,6 +501,8 @@ async function main() {
         await saveState(state);
     }
 
+    const backendLabel = document.getElementById("active-backend")!;
+    const backendNames = new Map<string, string>();
     const titles = new Map<string, string>();
     // Pane tabs whose title in titles came from the host, not the terminal.
     const hostTitled = new Set<string>();
@@ -769,11 +771,15 @@ async function main() {
             return;
         }
         for (const session of sessions) {
-            if (typeof session?.id === "string" && hasTab(session.id)
-                && (only === undefined || session.id === only) && (liveAt.get(session.id) ?? 0) <= since) {
+            if (typeof session?.id !== "string" || !hasTab(session.id) || (only !== undefined && session.id !== only)) {
+                continue;
+            }
+            backendNames.set(session.id, session.durable === true ? "Durable" : "Built-in");
+            if ((liveAt.get(session.id) ?? 0) <= since) {
                 applyFacts(session.id, parseStatus(session.status), typeof session.title === "string" ? session.title : undefined);
             }
         }
+        backendLabel.textContent = backendNames.get(state?.activeId ?? "") ?? "";
         if (only === undefined) {
             const held = new Set(state?.tabs.map((tab) => tab.id) ?? []);
             running.set(splitRunning(sessions, myWindow, held, await otherWindowNames(windowId, runId)).offer);
@@ -851,6 +857,10 @@ async function main() {
     void refreshStatus();
 
     const refreshStrip = () => {
+        for (const id of backendNames.keys()) {
+            if (!hasTab(id)) backendNames.delete(id);
+        }
+        backendLabel.textContent = backendNames.get(state!.activeId) ?? "";
         renderTabList(list, state!, titles, {
             onSelect: (id) => void switchTo(id),
             onClose: (id) => void closeTab(id),

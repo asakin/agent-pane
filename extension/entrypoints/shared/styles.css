@@ -1213,3 +1213,228 @@ body.at-options {
         color: #e8eaed;
     }
 }
+
+/* Pane frame and settings share the same paper, ink and terminal surfaces. */
+:root {
+    --pane-ink: #24382f;
+    --pane-forest: #172421;
+    --pane-mint: #b2e6c7;
+    --pane-paper: #fafbf6;
+    --pane-line: #c4cfc4;
+    --pane-accent: #226750;
+}
+.at-brand {
+    display: flex;
+    align-items: center;
+    flex: none;
+    gap: 8px;
+    padding: 10px 14px;
+    font-size: 14px;
+    letter-spacing: -.025em;
+}
+.at-brand__local {
+    margin-left: auto;
+    font: 11px ui-monospace, Menlo, monospace;
+    letter-spacing: 0;
+}
+.at-pane {
+    background: var(--pane-forest);
+    color: #deece2;
+}
+.at-pane .at-brand {
+    border-bottom: 1px solid #34483e;
+}
+.at-pane .at-brand img {
+    filter: brightness(0) saturate(100%) invert(89%) sepia(15%) saturate(576%) hue-rotate(83deg);
+}
+.at-pane .at-brand__local { color: #aed0bb; }
+.at-pane .at-tabs {
+    background: #1d3029;
+    border-color: #384c41;
+    height: 36px;
+    min-height: 36px;
+    padding-inline: 6px;
+}
+.at-tabs[hidden], .at-launcher__item[hidden] { display: none; }
+.at-pane .at-tabs__tab {
+    color: #c3d3c9;
+    border: 0;
+    padding-inline: 10px 5px;
+}
+.at-pane .at-tabs__tab--active {
+    color: #e3f5e8;
+    background: #2a4035;
+    border-bottom: 2px solid #97d8ae;
+}
+.at-pane .at-tabs button:hover { background-color: #354b3f; }
+.at-pane .at-launcher__icon { color: inherit; }
+.at-pane .at-footer {
+    padding: 7px 8px;
+    gap: 5px;
+    align-items: center;
+    background: var(--pane-forest);
+    border-top: 1px solid #405448;
+}
+.at-pane .at-footer .at-status {
+    margin: 0;
+    padding: 0 3px;
+    border: 0;
+    background: transparent;
+    color: #b9cfc0;
+    font-size: 11px;
+}
+.at-pane .at-footer .at-status--closed { color: #ffc3af; }
+.at-pane .at-send {
+    background: #24372e;
+    border: 1px solid #506858;
+    border-radius: 7px;
+    height: 26px;
+    overflow: hidden;
+}
+.at-pane :is(.at-launcher__menu, .at-running__menu, .at-settings__menu) {
+    box-sizing: border-box;
+    max-width: calc(100vw - 16px);
+    max-height: calc(100dvh - 96px);
+    overflow-y: auto;
+    color-scheme: light;
+    background: var(--pane-paper);
+    color: var(--pane-ink);
+    border: 1px solid var(--pane-line);
+    border-radius: 13px;
+    padding: 14px;
+    box-shadow: 0 12px 32px #08120c40;
+}
+.at-pane .at-running__menu {
+    width: min(340px, calc(100vw - 16px));
+}
+.at-launcher__menu h2, .at-pane .at-running__heading, .at-pane .at-settings__heading {
+    margin: 0 0 8px;
+    font-size: 21px;
+    font-weight: 620;
+    letter-spacing: -.045em;
+    opacity: 1;
+}
+.at-launcher__menu input, .at-settings__field select {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    border: 1px solid var(--pane-line);
+    border-radius: 7px;
+    background: white;
+    color: var(--pane-ink);
+}
+.at-launcher__menu input { margin-bottom: 8px; }
+.at-launcher__menu .at-launcher__item { min-height: 39px; }
+.at-launcher__item-label small {
+    display: block;
+    color: #57665d;
+    overflow-wrap: anywhere;
+    font: 11px/1.5 ui-monospace, Menlo, monospace;
+}
+.at-launcher__item .at-launcher__icon {
+    width: 27px;
+    height: 27px;
+    background: #e5ece3;
+    border-radius: 6px;
+}
+.at-launcher__menu .at-launcher__item:is(:hover,:focus-visible),
+.at-running__menu button:is(:hover,:focus-visible) { background: #daeadc; }
+.at-launcher__menu .at-launcher__hint, .at-running__menu .at-running__hint {
+    padding-top: 10px;
+    color: #516457;
+    text-shadow: none;
+    font-style: normal;
+    opacity: 1;
+}
+.at-pane .at-approve {
+    margin: 6px 9px;
+    max-height: 52dvh;
+    overflow-y: auto;
+    padding: 15px;
+    gap: 6px;
+    border: 1px solid #c9d2bc;
+    border-radius: 12px;
+    background: #f5f3e8;
+    color: var(--pane-ink);
+}
+.at-approve__title { font-size: 16px; letter-spacing: -.025em; }
+.at-approve__actions { flex-direction: column; align-items: stretch; }
+.at-approve__actions button {
+    padding: 7px 10px;
+    text-align: left;
+    color: var(--pane-ink);
+    background: transparent;
+    border: 1px solid #c7cebd;
+}
+.at-approve__actions .at-approve__button--tab, .at-options .at-btn--primary {
+    color: white;
+    background: var(--pane-accent);
+}
+html:has(.at-options) { background: #eeefe8; }
+body.at-options {
+    color-scheme: light;
+    background: #eeefe8;
+    color: var(--pane-ink);
+    max-width: none;
+    padding: 0;
+}
+.at-options .at-brand {
+    padding-inline: max(18px, calc((100% - 700px) / 2));
+    background: var(--pane-paper);
+    border-bottom: 1px solid var(--pane-line);
+}
+.at-options__content {
+    max-width: 700px;
+    margin: 0 auto;
+    padding: 24px clamp(12px, 4vw, 32px) 40px;
+}
+.at-options__title { font-size: 36px; letter-spacing: -.055em; }
+.at-card {
+    margin: 0 0 15px;
+    padding: clamp(16px, 3vw, 26px);
+    background: var(--pane-paper);
+    border: 1px solid var(--pane-line);
+    border-radius: 14px;
+}
+.at-card h2 { margin: 0 0 16px; font-size: 21px; letter-spacing: -.04em; }
+.at-options .at-field :is(input,textarea,select), .at-options .at-btn:not(.at-btn--primary) {
+    background: white;
+    border-color: var(--pane-line);
+    border-radius: 7px;
+}
+.at-options input[type="checkbox"] { width: auto; accent-color: var(--pane-accent); }
+.at-options .at-field :is(.at-agent,.at-check) { display: flex; }
+.at-field__help { line-height: 1.5; }
+.at-options__actions { margin: 12px 0; }
+.at-sample {
+    padding: 15px;
+    background: var(--pane-forest);
+    color: #dce9df;
+    font: 13px/1.6 "JetBrainsMono Nerd Font Mono", monospace;
+    border-radius: 9px;
+}
+.at-sample strong { color: var(--sample-accent, var(--pane-mint)); }
+.at-swatches { display: flex; gap: 8px; margin: 10px 0 20px; }
+.at-swatches button {
+    flex: 1;
+    padding: 7px;
+    text-align: left;
+    background: transparent;
+    color: inherit;
+    border: 1px solid var(--pane-line);
+    border-radius: 7px;
+    cursor: pointer;
+}
+.at-swatches button::before {
+    content: "";
+    display: block;
+    margin-bottom: 5px;
+    height: 13px;
+    border-radius: 3px;
+    background: linear-gradient(90deg,var(--swatch-bg) 65%,var(--swatch-accent) 65%);
+}
+.at-swatches button[aria-pressed="true"] { outline: 2px solid var(--pane-accent); outline-offset: -2px; }
+:where(.at-pane,.at-options) :is(button,input,select,textarea):focus-visible {
+    outline: 2px solid #409eaa;
+    outline-offset: -2px;
+}

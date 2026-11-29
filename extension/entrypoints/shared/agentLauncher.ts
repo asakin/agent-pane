@@ -141,7 +141,7 @@ export function mountAgentLauncher(
     let launchEnabled = true;
     let menuEl: HTMLElement | null = null;
     let menuItems: HTMLButtonElement[] = [];
-    let activeIndex = 0;
+    let search: HTMLInputElement | null = null;
 
     const primary = document.createElement("button");
     primary.type = "button";
@@ -154,7 +154,7 @@ export function mountAgentLauncher(
     chevron.className = "at-launcher__chevron";
     chevron.title = "Choose agent";
     chevron.setAttribute("aria-label", "Choose agent");
-    chevron.setAttribute("aria-haspopup", "menu");
+    chevron.setAttribute("aria-haspopup", "dialog");
     chevron.setAttribute("aria-expanded", "false");
     chevron.innerHTML = `<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2.5 4.5L6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
@@ -195,6 +195,8 @@ export function mountAgentLauncher(
         menuEl?.remove();
         menuEl = null;
         menuItems = [];
+        search = null;
+        window.removeEventListener("resize", positionMenu);
         document.removeEventListener("pointerdown", onDocPointer, true);
         document.removeEventListener("keydown", onMenuKey, true);
         chevron.focus({ preventScroll: true });
@@ -213,22 +215,10 @@ export function mountAgentLauncher(
             return;
         }
         const r = chevron.getBoundingClientRect();
-        menuEl.style.width = "max-content";
-        const cap = Math.min(280, window.innerWidth - 16);
-        let mw = menuEl.offsetWidth;
-        if (mw > cap) {
-            mw = cap;
-            menuEl.style.width = `${mw}px`;
-        }
-        let left = r.right - mw;
-        if (left < 8) {
-            left = 8;
-        }
-        const maxLeft = window.innerWidth - mw - 8;
-        if (left > maxLeft) {
-            left = Math.max(8, maxLeft);
-        }
-        menuEl.style.left = `${left}px`;
+        const width = Math.min(340, window.innerWidth - 16);
+        menuEl.style.width = `${width}px`;
+        menuEl.style.maxHeight = `${Math.max(0, window.innerHeight - r.bottom - 12)}px`;
+        menuEl.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - width - 8))}px`;
         menuEl.style.top = `${r.bottom + 4}px`;
     };
 
@@ -265,23 +255,17 @@ export function mountAgentLauncher(
             closeMenu();
             return;
         }
+        const visible = menuItems.filter(item => !item.hidden);
+        const index = visible.indexOf(document.activeElement as HTMLButtonElement);
         if (e.key === "ArrowDown" || e.key === "ArrowUp") {
             e.preventDefault();
-            if (menuItems.length === 0) {
-                return;
+            const next = e.key === "ArrowDown" ? index + 1 : (index < 0 ? visible.length : index) - 1;
+            if (visible.length) {
+                visible[(next + visible.length) % visible.length]?.focus();
             }
-            activeIndex = e.key === "ArrowDown"
-                ? (activeIndex + 1) % menuItems.length
-                : (activeIndex - 1 + menuItems.length) % menuItems.length;
-            menuItems[activeIndex]?.focus();
-            return;
-        }
-        if (e.key === "Enter" || e.key === " ") {
-            const el = menuItems[activeIndex];
-            if (el && !el.disabled) {
-                e.preventDefault();
-                el.click();
-            }
+        } else if (e.key === "Enter" && e.target === search) {
+            e.preventDefault();
+            visible[0]?.click();
         }
     };
 
@@ -293,21 +277,47 @@ export function mountAgentLauncher(
             return;
         }
         await reload();
+        if (menuOpen) return;
         menuEl = document.createElement("div");
         menuEl.className = "at-launcher__menu";
-        menuEl.setAttribute("role", "menu");
+        menuEl.setAttribute("role", "dialog");
+        menuEl.setAttribute("aria-label", "New pane tab");
+        const heading = document.createElement("h2");
+        heading.textContent = "New pane tab";
+        const field = document.createElement("input");
+        search = field;
+        search.type = "search";
+        search.placeholder = "Search agents…";
+        search.setAttribute("aria-label", "Search agents");
+        const empty = document.createElement("p");
+        empty.textContent = "No matching agents";
+        empty.hidden = true;
+        menuEl.append(heading, search, empty);
+        field.addEventListener("input", () => {
+            const query = field.value.trim().toLowerCase();
+            for (const item of menuItems) {
+                item.hidden = !item.textContent?.toLowerCase().includes(query);
+            }
+            empty.hidden = menuItems.some(item => !item.hidden);
+        });
 
         const ids = menuIds();
         menuItems = [];
-        ids.forEach((id, i) => {
+        ids.forEach((id) => {
             const item = document.createElement("button");
             item.type = "button";
             item.className = "at-launcher__item";
-            item.setAttribute("role", "menuitem");
+            item.setAttribute("aria-label", labelFor(id));
             item.appendChild(iconEl(id));
             const text = document.createElement("span");
             text.className = "at-launcher__item-label";
             text.textContent = labelFor(id);
+            const command = agentById(id)?.command;
+            if (command) {
+                const detail = document.createElement("small");
+                detail.textContent = command;
+                text.appendChild(detail);
+            }
             item.appendChild(text);
             if (id === lastApp) {
                 const check = document.createElement("span");
@@ -320,9 +330,6 @@ export function mountAgentLauncher(
             });
             menuEl!.appendChild(item);
             menuItems.push(item);
-            if (id === lastApp) {
-                activeIndex = i;
-            }
         });
 
         const hint = document.createElement("div");
@@ -336,8 +343,8 @@ export function mountAgentLauncher(
         chevron.setAttribute("aria-expanded", "true");
         document.addEventListener("pointerdown", onDocPointer, true);
         document.addEventListener("keydown", onMenuKey, true);
-        window.addEventListener("resize", positionMenu, { once: true });
-        menuItems[activeIndex]?.focus();
+        window.addEventListener("resize", positionMenu);
+        search.focus();
     };
 
     const remember = async (appId: string, bump: boolean) => {

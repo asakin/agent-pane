@@ -12,79 +12,98 @@
 </head>
 
 <body class="at-options">
-    <h1 class="at-options__title">Settings</h1>
-    <div id="status" class="at-status" hidden></div>
-    <form id="settings-form">
-        <div class="at-field">
-            <label for="command">Shell / command</label>
-            <input id="command" name="command" type="text" spellcheck="false" autocomplete="off" />
-        </div>
-        <div class="at-field">
-            <label for="args">Args (space-separated)</label>
-            <input id="args" name="args" type="text" spellcheck="false" autocomplete="off" placeholder="--login" />
-        </div>
-        <div class="at-field">
-            <label for="theme">Theme</label>
-            <select id="theme" name="theme"></select>
-        </div>
-        <div class="at-field">
-            <label for="themeDark">Theme in dark mode</label>
-            <select id="themeDark" name="themeDark" aria-describedby="themeDarkHelp"></select>
-            <p class="at-field__help" id="themeDarkHelp">Used instead of Theme while Chrome is in dark mode. The side panel's Settings button offers five popular dark themes; this page lists every bundled theme.</p>
-        </div>
-        <div class="at-field">
-            <label for="fontSize">Font size</label>
-            <input id="fontSize" name="fontSize" type="number" min="10" max="28" step="1" />
-        </div>
-        <div class="at-field">
-            <label for="terminalBackend">Terminal backend</label>
-            <select id="terminalBackend" name="terminalBackend" aria-describedby="terminalBackendHelp">
-                <option value="durable">Durable</option>
-                <option value="builtin">Built-in</option>
-            </select>
-            <p class="at-field__help" id="terminalBackendHelp">Durable runs new pane tabs in the terminal runtime bundled with Agent Pane: they keep running when Chrome quits, the extension reloads or Agent Pane updates, and the side panel offers them again. Helper agents (<code>agent-pane run</code>) and agent status marks need it. Built-in runs pane tabs in the native host, and they end when Chrome or the host closes. If Durable cannot start a pane tab, it runs in Built-in and says why in the terminal. Applies to pane tabs opened after saving.</p>
-        </div>
-        <div class="at-field">
-            <label for="env">Environment (KEY=value per line)</label>
-            <textarea id="env" name="env" spellcheck="false"></textarea>
-        </div>
-        <div class="at-field">
-            <label for="cwd">Agent starting folder</label>
-            <input id="cwd" name="cwd" type="text" spellcheck="false" autocomplete="off" placeholder="~/projects" />
-        </div>
-        <div class="at-field">
-            <label>Agents</label>
-            <div id="agents" class="at-agents"></div>
-        </div>
-        <div class="at-field">
-            <label class="at-check" for="agentMenuAlphabetical">
-                <input id="agentMenuAlphabetical" name="agentMenuAlphabetical" type="checkbox" />
-                Keep the agent menu alphabetical
-            </label>
-        </div>
-        <div class="at-field">
-            <label for="blockedDomainInput">Blocked domains</label>
-            <p class="at-field__help" id="blockedDomainsHelp">Agents and Send tab never read pages on these domains, even in a pane tab that already has approval. An entry such as bank.example also blocks its subdomains, such as login.bank.example, but not notbank.example or bank.example.evil.test. Ports and letter case are ignored. Changes save at once and apply to open pane tabs.</p>
-            <div class="at-blocked__add">
-                <input id="blockedDomainInput" type="text" spellcheck="false" autocomplete="off" placeholder="bank.example" aria-describedby="blockedDomainsHelp" disabled />
-                <button type="button" id="blockedDomainAdd" class="at-btn" disabled>Add</button>
+    <header class="at-brand"><img src="/icon/32.png" width="26" height="26" alt="" /><strong>Agent Pane</strong><span class="at-brand__local">Preferences</span></header>
+    <main class="at-options__content">
+        <h1 class="at-options__title">Settings</h1>
+        <div id="status" class="at-status" hidden></div>
+        <form id="settings-form">
+            <section class="at-card">
+                <h2>Appearance</h2>
+                <div class="at-sample" id="theme-preview" aria-label="Terminal theme preview">
+                    <strong>~/projects</strong><br>❯ agent-pane ls<br>codex &nbsp; <strong>working</strong>
+                </div>
+                <div class="at-swatches" id="theme-swatches" aria-label="Popular terminal themes"></div>
+                <div class="at-field">
+                    <label for="theme">Theme</label>
+                    <select id="theme" name="theme"></select>
+                </div>
+                <div class="at-field">
+                    <label for="themeDark">Theme in dark mode</label>
+                    <select id="themeDark" name="themeDark" aria-describedby="themeDarkHelp"></select>
+                    <p class="at-field__help" id="themeDarkHelp">Used instead of Theme while Chrome is in dark mode. The side panel's Settings button offers five popular dark themes; this page lists every bundled theme.</p>
+                </div>
+                <div class="at-field">
+                    <label for="fontSize">Font size</label>
+                    <input id="fontSize" name="fontSize" type="number" min="10" max="28" step="1" />
+                </div>
+            </section>
+            <section class="at-card">
+                <h2>Terminal</h2>
+                <div class="at-field">
+                    <label for="command">Shell / command</label>
+                    <input id="command" name="command" type="text" spellcheck="false" autocomplete="off" />
+                </div>
+                <div class="at-field">
+                    <label for="args">Args (space-separated)</label>
+                    <input id="args" name="args" type="text" spellcheck="false" autocomplete="off" placeholder="--login" />
+                </div>
+                <div class="at-field">
+                    <label for="terminalBackend">Terminal backend</label>
+                    <select id="terminalBackend" name="terminalBackend" aria-describedby="terminalBackendHelp">
+                        <option value="durable">Durable</option>
+                        <option value="builtin">Built-in</option>
+                    </select>
+                    <p class="at-field__help" id="terminalBackendHelp">Durable runs new pane tabs in the terminal runtime bundled with Agent Pane: they keep running when Chrome quits, the extension reloads or Agent Pane updates, and the side panel offers them again. Helper agents (<code>agent-pane run</code>) and agent status marks need it. Built-in runs pane tabs in the native host, and they end when Chrome or the host closes. If Durable cannot start a pane tab, it runs in Built-in and says why in the terminal. Applies to pane tabs opened after saving.</p>
+                </div>
+                <div class="at-field">
+                    <label for="env">Environment (KEY=value per line)</label>
+                    <textarea id="env" name="env" spellcheck="false"></textarea>
+                </div>
+            </section>
+            <section class="at-card">
+                <h2>Agent launcher</h2>
+                <div class="at-field">
+                    <label for="cwd">Agent starting folder</label>
+                    <input id="cwd" name="cwd" type="text" spellcheck="false" autocomplete="off" placeholder="~/projects" />
+                </div>
+                <div class="at-field">
+                    <label>Agents</label>
+                    <div id="agents" class="at-agents"></div>
+                </div>
+                <div class="at-field">
+                    <label class="at-check" for="agentMenuAlphabetical">
+                        <input id="agentMenuAlphabetical" name="agentMenuAlphabetical" type="checkbox" />
+                        Keep the agent menu alphabetical
+                    </label>
+                </div>
+            </section>
+            <section class="at-card">
+                <h2>Page access</h2>
+                <div class="at-field">
+                    <label for="blockedDomainInput">Blocked domains</label>
+                    <p class="at-field__help" id="blockedDomainsHelp">Agents and Send tab never read pages on these domains, even in a pane tab that already has approval. An entry such as bank.example also blocks its subdomains, such as login.bank.example, but not notbank.example or bank.example.evil.test. Ports and letter case are ignored. Changes save at once and apply to open pane tabs.</p>
+                    <div class="at-blocked__add">
+                        <input id="blockedDomainInput" type="text" spellcheck="false" autocomplete="off" placeholder="bank.example" aria-describedby="blockedDomainsHelp" disabled />
+                        <button type="button" id="blockedDomainAdd" class="at-btn" disabled>Add</button>
+                    </div>
+                    <ul id="blockedDomains" class="at-blocked"></ul>
+                </div>
+            </section>
+            <div class="at-options__actions">
+                <button type="submit" class="at-btn at-btn--primary">Save</button>
             </div>
-            <ul id="blockedDomains" class="at-blocked"></ul>
-        </div>
-        <div class="at-options__actions">
-            <button type="submit" class="at-btn at-btn--primary">Save</button>
-        </div>
-    </form>
-    <section class="at-browser" aria-labelledby="browserControlTitle">
-        <h2 class="at-options__subtitle" id="browserControlTitle">Browser control</h2>
-        <p class="at-field__help" id="browserNote">Agents can click, type and navigate in your Chrome with a browser-control tool. Agent Pane does not control the browser; these tools do, with their own Chrome extensions and their own warnings. Using one is your choice and your responsibility. Agent Pane's page-read approvals and blocked domains apply to <code>agent-pane page</code> only: an agent with one of these tools can act on any tab you connect to it.</p>
-        <p class="at-field__help">Nothing here installs anything. Run a command in a pane tab, or ask the agent to; only you can add a Chrome extension. <code>agent-pane setup browser</code> prints the same report in a terminal.</p>
-        <ul id="browserItems" class="at-browser__items"></ul>
-        <div class="at-options__actions">
-            <button type="button" id="browserRefresh" class="at-btn">Check again</button>
-        </div>
-    </section>
-    <p class="at-options__note" id="config-path"></p>
+        </form>
+        <section class="at-browser at-card" aria-labelledby="browserControlTitle">
+            <h2 class="at-options__subtitle" id="browserControlTitle">Browser control</h2>
+            <p class="at-field__help" id="browserNote">Agents can click, type and navigate in your Chrome with a browser-control tool. Agent Pane does not control the browser; these tools do, with their own Chrome extensions and their own warnings. Using one is your choice and your responsibility. Agent Pane's page-read approvals and blocked domains apply to <code>agent-pane page</code> only: an agent with one of these tools can act on any tab you connect to it.</p>
+            <p class="at-field__help">Nothing here installs anything. Run a command in a pane tab, or ask the agent to; only you can add a Chrome extension. <code>agent-pane setup browser</code> prints the same report in a terminal.</p>
+            <ul id="browserItems" class="at-browser__items"></ul>
+            <div class="at-options__actions">
+                <button type="button" id="browserRefresh" class="at-btn">Check again</button>
+            </div>
+        </section>
+        <p class="at-options__note" id="config-path"></p>
+    </main>
 </body>
 
 </html>

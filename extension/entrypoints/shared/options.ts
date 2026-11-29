@@ -42,6 +42,48 @@ const browserRefreshEl = document.getElementById("browserRefresh") as HTMLButton
 let loadedConfig: Record<string, unknown> = {};
 let knownAgents: AgentInfo[] = [];
 
+// Only bundle the three colors the preview uses from each shipped host theme.
+const backgrounds = import.meta.glob<string>("../../../internal/cmd/themes/*.json", { eager: true, import: "background" });
+const foregrounds = import.meta.glob<string>("../../../internal/cmd/themes/*.json", { eager: true, import: "foreground" });
+const accents = import.meta.glob<string>("../../../internal/cmd/themes/*.json", { eager: true, import: "ansiGreen" });
+const swatches = document.getElementById("theme-swatches")!;
+const preview = document.getElementById("theme-preview")!;
+
+function previewTheme() {
+    const key = `../../../internal/cmd/themes/${themeEl.value}.json`;
+    preview.style.backgroundColor = backgrounds[key] ?? "";
+    preview.style.color = foregrounds[key] ?? "";
+    preview.style.setProperty("--sample-accent", accents[key] ?? "currentColor");
+    preview.style.fontSize = `${clampFontSize(fontSizeEl.value)}px`;
+    for (const button of swatches.querySelectorAll("button")) {
+        button.setAttribute("aria-pressed", String(button.value === themeEl.value));
+    }
+}
+
+function renderSwatches() {
+    swatches.replaceChildren();
+    for (const name of ["Tomorrow Night", "nord", "Dracula"]) {
+        const choice = Array.from(themeEl.options).find(option => option.value === name);
+        if (!choice) continue;
+        const key = `../../../internal/cmd/themes/${name}.json`;
+        const button = document.createElement("button");
+        button.type = "button";
+        button.value = name;
+        button.textContent = choice.text;
+        button.style.setProperty("--swatch-bg", backgrounds[key] ?? null);
+        button.style.setProperty("--swatch-accent", accents[key] ?? null);
+        button.addEventListener("click", () => {
+            themeEl.value = name;
+            previewTheme();
+        });
+        swatches.append(button);
+    }
+    previewTheme();
+}
+
+themeEl.addEventListener("change", previewTheme);
+fontSizeEl.addEventListener("input", previewTheme);
+
 function setStatus(message: string, kind: "ok" | "error" | "" = "") {
     statusEl.hidden = !message;
     statusEl.textContent = message;
@@ -325,7 +367,8 @@ async function load() {
     renderBlockedDomains(normalizeBlockedDomains(config[BLOCKED_DOMAINS_KEY]));
     blockedInputEl.disabled = false;
     blockedAddEl.disabled = false;
-    setStatus("Loaded.", "ok");
+    renderSwatches();
+    setStatus("");
 }
 
 async function save(event: Event) {

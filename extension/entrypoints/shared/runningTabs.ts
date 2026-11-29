@@ -430,7 +430,7 @@ export function mountRunningTabs(host: HTMLElement, handlers: RunningTabsHandler
         const r = button.getBoundingClientRect?.();
         if (r) {
             menu.style.top = `${r.bottom + 4}px`;
-            menu.style.left = `${Math.max(8, r.left)}px`;
+            menu.style.right = "8px";
         }
         button.setAttribute("aria-expanded", "true");
         doc.addEventListener("pointerdown", onDocPointer, true);
