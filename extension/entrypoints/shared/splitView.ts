@@ -139,6 +139,23 @@ export function selectTab<S extends SplitState<{ id: string }>>(state: S, id: st
     };
 }
 
+/** Select from a view's own tab bar. Picking the opposite view's tab swaps the two. */
+export function selectInSlot<S extends SplitState<{ id: string }>>(state: S, slot: Slot, id: string): S {
+    const split = state.split;
+    if (!split || !state.tabs.some(tab => tab.id === id)) {
+        return selectTab(state, id);
+    }
+    const here = slot === 0 ? "top" : "bottom";
+    const there = slot === 0 ? "bottom" : "top";
+    if (split[here] === id) {
+        return focusSlot(state, slot);
+    }
+    return {
+        ...state, activeId: id,
+        split: { ...split, [here]: id, [there]: split[there] === id ? split[here] : split[there] },
+    };
+}
+
 /** Moves the focus to the pane tab shown in slot. */
 export function focusSlot<S extends SplitState<{ id: string }>>(state: S, slot: Slot): S {
     if (!state.split) {

@@ -247,7 +247,14 @@ export function pruneTab(state: WindowTabState, deadId: string): WindowTabState 
     }
     const { split, ...rest } = state;
     if (split && splitSlot(split, deadId) !== null) {
-        return { ...rest, tabs, activeId: otherInSplit(split, deadId) };
+        const other = otherInSplit(split, deadId);
+        const replacement = tabs.slice(deadIndex).concat(tabs.slice(0, deadIndex)).find(tab => tab.id !== other);
+        if (!replacement) return { ...rest, tabs, activeId: other };
+        const side = split.top === deadId ? "top" : "bottom";
+        return {
+            ...state, tabs, split: { ...split, [side]: replacement.id },
+            activeId: state.activeId === deadId ? replacement.id : state.activeId,
+        };
     }
     let activeId = state.activeId;
     if (activeId === deadId) {

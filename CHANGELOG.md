@@ -15,6 +15,8 @@ Notable changes to Agent Pane, newest first. The format follows [Keep a Changelo
 
 ### Changed
 
+- Each half of a horizontal split now has its own themed tab bar. Split opens the adjacent tab immediately, and selecting the opposite pane’s tab swaps the two terminals.
+
 - The side panel shows the selected pane tab’s terminal backend in the footer and has a new tab strip, searchable agent launcher, and page-read approval card. Options groups settings by task and previews terminal colors and font size before saving.
 - Agent Pane has a new teal icon in the Chrome toolbar and README.
 - When one pane tab's terminal fails to attach or stops reconnecting, its view shows the error and a **Retry** instead of the whole side panel turning into the setup screen, so the tab strip and the other view of a split stay usable. The setup screen still appears when the Agent Pane program can't be reached.

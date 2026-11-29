@@ -56,6 +56,7 @@ import {
     clampRatio,
     createResizeSender,
     focusSlot,
+    selectInSlot,
     otherInSplit,
     ratioForKey,
     selectTab,
@@ -556,7 +557,15 @@ async function main() {
     divider.setAttribute("aria-label", "Resize the split (Up and Down arrows)");
     divider.setAttribute("aria-valuemin", String(Math.round(MIN_SPLIT_RATIO * 100)));
     divider.setAttribute("aria-valuemax", String(Math.round(MAX_SPLIT_RATIO * 100)));
-    anchor.replaceChildren(viewHosts[0], divider, viewHosts[1]);
+    const lowerStrip = document.createElement("div");
+    lowerStrip.className = "at-tabs at-tabs--lower";
+    lowerStrip.hidden = true;
+    const lowerList = document.createElement("div");
+    lowerList.className = "at-tabs__list";
+    lowerStrip.appendChild(lowerList);
+    for (const bar of [list, lowerList]) bar.setAttribute("role", "group");
+    lowerList.setAttribute("aria-label", "Bottom pane tabs");
+    anchor.replaceChildren(viewHosts[0], divider, lowerStrip, viewHosts[1]);
 
     const views: [View | undefined, View | undefined] = [undefined, undefined];
     // The slot a single view shows: the one the focused pane tab had when a
@@ -973,12 +982,22 @@ async function main() {
             if (!hasTab(id)) backendNames.delete(id);
         }
         backendLabel.textContent = backendNames.get(state!.activeId) ?? "";
-        renderTabList(list, state!, titles, {
-            onSelect: (id) => void switchTo(id),
-            onClose: (id) => void closeTab(id),
-            onMove: (id, slot) => void moveTo(id, slot),
-            onRename: (id, name) => void renameTab(id, name),
-        }, statuses);
+        const renderBar = (bar: HTMLElement, slot: Slot) => {
+            const selected = desiredId(slot);
+            const previous = bar.querySelector(".at-tabs__tab--active");
+            renderTabList(bar, { ...state!, activeId: selected }, titles, {
+                onSelect: (id) => void switchTo(id, slot),
+                onClose: (id) => void closeTab(id),
+                onMove: (id, position) => void moveTo(id, position),
+                onRename: (id, name) => void renameTab(id, name),
+            }, statuses);
+            const active = bar.querySelector(".at-tabs__tab--active");
+            if (previous !== active) active?.scrollIntoView({ block: "nearest", inline: "nearest" });
+        };
+        list.setAttribute("aria-label", state!.split ? "Top pane tabs" : "Pane tabs");
+        renderBar(list, state!.split ? 0 : singleSlot);
+        lowerStrip.hidden = !state!.split;
+        if (state!.split) renderBar(lowerList, 1);
         launcher.setLaunchEnabled(true);
         paintSplitButton();
         void refreshStatus();
@@ -1055,8 +1074,8 @@ async function main() {
     // A failure of one view's session shows in that view with a Retry, so
     // the strip and the other view stay usable. A host that is gone takes
     // the whole panel.
-    const showViewError = (view: View, err: unknown) => {
-        if (err instanceof NativeUnavailable) {
+    const showViewError = (view: View, err: unknown, local = false) => {
+        if (!local && err instanceof NativeUnavailable) {
             showSetup(err.message);
             return;
         }
@@ -1199,6 +1218,10 @@ async function main() {
             }
             return;
         }
+        if (view.want !== id) {
+            detachView(view);
+            view.terminal.reset();
+        }
         const gen = ++view.gen;
         view.want = id;
         view.attaching = true;
@@ -1206,11 +1229,11 @@ async function main() {
         try {
             await attachView(view, gen, id);
         } catch (err) {
-            if (gen !== view.gen || (quiet && err instanceof NativeUnavailable)) {
+            if (gen !== view.gen) {
                 return;
             }
             console.error("attach failed:", err);
-            showViewError(view, err);
+            showViewError(view, err, quiet);
         } finally {
             if (gen === view.gen) {
                 view.attaching = false;
@@ -1263,11 +1286,11 @@ async function main() {
         await saveState(state);
     }
 
-    async function switchTo(id: string) {
+    async function switchTo(id: string, slot?: Slot) {
         if (!state || !hasTab(id)) {
             return;
         }
-        const next = selectTab(state, id);
+        const next = slot === undefined ? selectTab(state, id) : selectInSlot(state, slot, id);
         if (next !== state) {
             ++changeGen;
             state = next;
@@ -1352,7 +1375,7 @@ async function main() {
             return;
         }
 
-        // In a split, the view beside it stays as it is, alone.
+        // If the split collapses, keep the surviving view attached in its current slot.
         if (state.split) {
             ++changeGen;
             singleSlot = splitSlot(state.split, otherInSplit(state.split, id)) ?? 0;
@@ -1417,7 +1440,6 @@ async function main() {
     // focused one; Single view returns to the focused one alone.
     splitButton.type = "button";
     splitButton.className = "at-split";
-    splitButton.setAttribute("aria-haspopup", "menu");
     // Keep focus in the terminal instead of the button.
     splitButton.addEventListener("mousedown", (e) => e.preventDefault());
     splitButton.addEventListener("click", () => void onSplitButton());
@@ -1440,40 +1462,7 @@ async function main() {
             : `<svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><rect x="1.5" y="1.5" width="11" height="11" rx="1.5" fill="none" stroke="currentColor"/><path d="M1.5 7h11" stroke="currentColor"/></svg>`;
     }
 
-    let splitMenu: HTMLElement | null = null;
-    const closeSplitMenu = () => {
-        splitMenu?.remove();
-        splitMenu = null;
-        document.removeEventListener("pointerdown", outsideSplitMenu, true);
-        document.removeEventListener("keydown", splitMenuKey, true);
-    };
-    const outsideSplitMenu = (e: Event) => {
-        if (splitMenu && !splitMenu.contains(e.target as Node) && !splitButton.contains(e.target as Node)) {
-            closeSplitMenu();
-        }
-    };
-    const splitMenuKey = (e: KeyboardEvent) => {
-        if (!splitMenu) {
-            return;
-        }
-        const items = Array.from(splitMenu.querySelectorAll<HTMLButtonElement>("button"));
-        if (e.key === "Escape") {
-            e.preventDefault();
-            closeSplitMenu();
-            focusedView()?.terminal.focus();
-        } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-            e.preventDefault();
-            const at = items.indexOf(document.activeElement as HTMLButtonElement);
-            const step = e.key === "ArrowDown" ? 1 : -1;
-            items[(at + step + items.length) % items.length]?.focus();
-        }
-    };
-
     async function onSplitButton() {
-        if (splitMenu) {
-            closeSplitMenu();
-            return;
-        }
         if (!state) {
             return;
         }
@@ -1484,49 +1473,13 @@ async function main() {
             await showState();
             return;
         }
-        const others = state.tabs.filter((tab) => tab.id !== state!.activeId);
-        // With no other pane tab, the launcher opens one for the split.
-        if (others.length === 0) {
+        const index = state.tabs.findIndex(tab => tab.id === state!.activeId);
+        const neighbor = state.tabs[index + 1] ?? state.tabs[index - 1];
+        if (!neighbor) {
             await launcher.openMenu(true);
             return;
         }
-        splitMenu = document.createElement("div");
-        splitMenu.className = "at-launcher__menu at-split__menu";
-        splitMenu.setAttribute("role", "menu");
-        splitMenu.setAttribute("aria-label", "Show beside this pane tab");
-        const item = (text: string, onPick: () => void) => {
-            const button = document.createElement("button");
-            button.type = "button";
-            button.className = "at-launcher__item";
-            button.setAttribute("role", "menuitem");
-            const label = document.createElement("span");
-            label.className = "at-launcher__item-label";
-            label.textContent = text;
-            button.appendChild(label);
-            button.addEventListener("click", () => {
-                closeSplitMenu();
-                onPick();
-            });
-            splitMenu!.appendChild(button);
-        };
-        for (const tab of others) {
-            item(terminalName(tab.id), () => void splitBeside(tab.id));
-        }
-        item("New pane tab…", () => void launcher.openMenu(true));
-        document.body.appendChild(splitMenu);
-        const box = splitButton.getBoundingClientRect();
-        splitMenu.style.right = `${Math.max(8, window.innerWidth - box.right)}px`;
-        splitMenu.style.top = `${box.bottom + 4}px`;
-        document.addEventListener("pointerdown", outsideSplitMenu, true);
-        document.addEventListener("keydown", splitMenuKey, true);
-        (splitMenu.firstElementChild as HTMLElement | null)?.focus();
-    }
-
-    async function splitBeside(other: string) {
-        if (!state || state.split) {
-            return;
-        }
-        const next = splitWith(state, other, singleSlot, splitRatio);
+        const next = splitWith(state, neighbor.id, singleSlot, splitRatio);
         if (next === state) {
             return;
         }

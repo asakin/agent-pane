@@ -14,6 +14,7 @@ import {
     ratioForKey,
     replaceSplitId,
     selectTab,
+    selectInSlot,
     splitSlot,
     splitWith,
     unsplit,
@@ -57,6 +58,19 @@ test("selecting a shown pane tab focuses it; another replaces the focused view's
     assert.equal(selectTab(split, "b"), split);
     assert.equal(selectTab(split, "gone"), split);
     assert.equal(selectTab(state("a", "a", "b"), "b").activeId, "b");
+});
+
+test("each tab bar targets its own view independently of terminal focus", () => {
+    const split = splitWith(state("a", "a", "b", "c"), "b");
+    const top = selectInSlot(split, 0, "c");
+    assert.deepEqual(visibleIds(top), ["c", "b"]);
+    assert.equal(top.activeId, "c");
+    const bottom = selectInSlot(top, 1, "a");
+    assert.deepEqual(visibleIds(bottom), ["c", "a"]);
+    const swapped = selectInSlot(bottom, 1, "c");
+    assert.deepEqual(visibleIds(swapped), ["a", "c"]);
+    assert.equal(swapped.activeId, "c");
+    assert.equal(selectInSlot(swapped, 0, "gone"), swapped);
 });
 
 test("focus moves between the views, and a single view keeps the focused pane tab", () => {

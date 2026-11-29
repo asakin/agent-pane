@@ -136,6 +136,7 @@ export function renderTabList(
         if (tab.className !== className) {
             tab.className = className;
         }
+        tab.setAttribute("aria-pressed", String(id === state.activeId));
         const dot = tab.querySelector(".at-tabs__status") as HTMLElement | null;
         if (dot) {
             const dotClass = mark?.className ?? "at-tabs__status";
@@ -214,7 +215,7 @@ function createTabButton(list: HTMLElement, id: string, handlers: TabStripHandle
     });
     tab.appendChild(close);
 
-    tab.addEventListener("click", () => handlers.onSelect(id));
+    tab.addEventListener("click", () => listHandlers.get(list)?.onSelect(id));
 
     tab.addEventListener("dragstart", (e) => {
         dragging.set(list, id);
