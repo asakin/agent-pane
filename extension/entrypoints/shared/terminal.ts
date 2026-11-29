@@ -534,6 +534,8 @@ async function main() {
         attach: PtyAttachHandle | null;
         reconnect: ReturnType<typeof createReconnectBackoff>;
         resize: (target: TtySize) => void;
+        /** The failure the view shows in place of its terminal, if any. */
+        error: HTMLElement | null;
     };
 
     anchor.classList.add("at-views");
@@ -558,6 +560,10 @@ async function main() {
     let singleSlot: Slot = 0;
     // The divider's place for the next split.
     let splitRatio = state?.split?.ratio ?? DEFAULT_SPLIT_RATIO;
+    // What the split button shows now. The strip refreshes many times a
+    // second, and a button repainted between mousedown and mouseup never
+    // gets its click. Declared before anything paints the button.
+    let paintedSplit: string | undefined;
 
     // The pane tab slot should show; "" for a hidden one.
     const desiredId = (slot: Slot): string => {
@@ -599,6 +605,7 @@ async function main() {
             attach: null,
             reconnect: createReconnectBackoff(),
             resize: createResizeSender(sendResize),
+            error: null,
         };
         terminal.onResize((size) => {
             if (!view.tty) {
@@ -1018,12 +1025,46 @@ async function main() {
         view.tty = "";
     };
 
+    const clearViewError = (view: View) => {
+        view.error?.remove();
+        view.error = null;
+    };
+
     // Stops a view showing anything. Its pane tab's program keeps running.
     const detachView = (view: View) => {
         view.gen++;
         view.want = "";
         view.attaching = false;
         closeSocket(view);
+        clearViewError(view);
+    };
+
+    // A failure of one view's session shows in that view with a Retry, so
+    // the strip and the other view stay usable. A host that is gone takes
+    // the whole panel.
+    const showViewError = (view: View, err: unknown) => {
+        if (err instanceof NativeUnavailable) {
+            showSetup(err.message);
+            return;
+        }
+        clearViewError(view);
+        const box = document.createElement("div");
+        box.className = "at-view__error";
+        box.setAttribute("role", "alert");
+        const text = document.createElement("p");
+        text.className = "at-setup__error";
+        text.textContent = typeof err === "string" ? err : (err as Error).message;
+        const retry = document.createElement("button");
+        retry.type = "button";
+        retry.className = "at-btn at-btn--primary";
+        retry.textContent = "Retry";
+        retry.addEventListener("click", () => {
+            detachView(view);
+            void showView(view.slot, false);
+        });
+        box.append(text, retry);
+        view.host.appendChild(box);
+        view.error = box;
     };
 
     // Attaches the view to the pane tab id. A pane tab whose session ended
@@ -1091,7 +1132,7 @@ async function main() {
                             await attachView(view, gen, attachedId);
                         } catch (err) {
                             if (gen === view.gen) {
-                                showSetup((err as Error).message);
+                                showViewError(view, err);
                             }
                         } finally {
                             if (gen === view.gen) {
@@ -1104,7 +1145,7 @@ async function main() {
                 // a change to the other view leaves it to the retry.
                 view.attaching = retrying;
                 if (!retrying) {
-                    showSetup(RECONNECT_GAVE_UP);
+                    showViewError(view, RECONNECT_GAVE_UP);
                 }
             },
         });
@@ -1148,6 +1189,7 @@ async function main() {
         const gen = ++view.gen;
         view.want = id;
         view.attaching = true;
+        clearViewError(view);
         try {
             await attachView(view, gen, id);
         } catch (err) {
@@ -1155,7 +1197,7 @@ async function main() {
                 return;
             }
             console.error("attach failed:", err);
-            showSetup((err as Error).message);
+            showViewError(view, err);
         } finally {
             if (gen === view.gen) {
                 view.attaching = false;
@@ -1368,10 +1410,6 @@ async function main() {
     splitButton.addEventListener("click", () => void onSplitButton());
     paintSplitButton();
 
-    // What the split button shows now. The strip refreshes many times a
-    // second, and a button repainted between mousedown and mouseup never
-    // gets its click.
-    let paintedSplit: string | undefined;
     function paintSplitButton() {
         const split = !!state?.split;
         const painted = `${split} ${!state}`;

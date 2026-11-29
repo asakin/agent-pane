@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import xterm from "@xterm/xterm";
 import { attachPtySocket } from "../entrypoints/shared/ptyAttach.ts";
@@ -177,4 +178,14 @@ test("two attached views send each one's typing only to its own session", async 
     top.terminal.input("kept");
     assert.deepEqual(bottom.sent, ["y", "pasted"]);
     assert.deepEqual(top.sent, ["ls\r", "kept"]);
+});
+
+test("the split button's paint cache is declared before the side panel first paints it", () => {
+    // main() is not run in these tests; a paint before the declaration
+    // throws a ReferenceError and stops the side panel starting.
+    const source = readFileSync(new URL("../entrypoints/shared/terminal.ts", import.meta.url), "utf8");
+    const declared = source.indexOf("let paintedSplit");
+    const firstPaint = source.indexOf("paintSplitButton();");
+    assert.ok(declared >= 0 && firstPaint >= 0);
+    assert.ok(declared < firstPaint);
 });
