@@ -228,7 +228,7 @@
         "event.pull_request.head.ref": {
           "matches": "^tessl/"
         },
-        "event.pull_request.head.repo.id": 1449581805,
+        "event.pull_request.head.repo.id": 1476833521,
         "event.pull_request.labels.*.name": {
           "any": {
             "equals": "tessl"
@@ -256,7 +256,7 @@
         "event.pull_request.head.ref": {
           "matches": "^tessl/"
         },
-        "event.pull_request.head.repo.id": 1449581805,
+        "event.pull_request.head.repo.id": 1476833521,
         "event.pull_request.labels.*.name": {
           "any": {
             "equals": "tessl"
@@ -300,7 +300,13 @@
         "github:issues.labeled"
       ],
       "when": {
-        "event.label.name": "tessl"
+        "event.label.name": "tessl",
+        "event.issue.state": "open",
+        "event.sender.id": {
+          "in": [
+            575070
+          ]
+        }
       },
       "action": {
         "use": "implement",
@@ -319,7 +325,7 @@
         "event.pull_request.head.ref": {
           "matches": "^tessl/"
         },
-        "event.pull_request.head.repo.id": 1449581805,
+        "event.pull_request.head.repo.id": 1476833521,
         "event.pull_request.labels.*.name": {
           "any": {
             "equals": "tessl"
@@ -342,7 +348,7 @@
         "event.check_run.pull_requests.0.number": {
           "exists": true
         },
-        "event.check_run.pull_requests.0.head.repo.id": 1449581805,
+        "event.check_run.pull_requests.0.head.repo.id": 1476833521,
         "event.check_run.check_suite.head_branch": {
           "matches": "^tessl/"
         },
@@ -370,7 +376,7 @@
         "event.check_suite.pull_requests.0.number": {
           "exists": true
         },
-        "event.check_suite.pull_requests.0.head.repo.id": 1449581805,
+        "event.check_suite.pull_requests.0.head.repo.id": 1476833521,
         "event.check_suite.head_branch": {
           "matches": "^tessl/"
         },
