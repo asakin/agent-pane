@@ -32,7 +32,7 @@ Do not migrate the project to the Herdr app's layouts, mods, gpui-kit UI, or gen
 Today Agent Pane owns its terminal backend:
 
 - `extension/entrypoints/shared/rpc.ts` defines native-messaging RPCs such as `tty.create`, `tty.attach`, `tty.resize`, `tty.list`, and `tty.destroy`.
-- `extension/entrypoints/shared/terminal.ts`, `windowTabs.ts`, and `ptyAttach.ts` create side-panel tabs, attach xterm.js to a WebSocket, resize sessions, and reattach after reconnects.
+- `extension/entrypoints/shared/terminal.ts`, `windowTabs.ts`, and `ptyAttach.ts` create side-panel tabs, attach xterm.js to a WebSocket (one view, or two stacked in a split, each with its own xterm and socket; `splitView.ts`), resize sessions, and reattach after reconnects.
 - `internal/cmd/serve.go` handles native-messaging RPCs, starts local PTYs, serves the PTY WebSocket, tracks sessions, issues one-time attach tokens, and replays scrollback.
 - `internal/cmd/pane.go` keeps pane-tab identity and page-read grants separate from the current PTY process.
 - `internal/cmd/env.go` and page-channel code provide Agent Pane environment variables and page-read access to programs running in the terminal.

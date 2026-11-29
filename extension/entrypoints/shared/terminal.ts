@@ -1360,8 +1360,17 @@ async function main() {
     splitButton.addEventListener("click", () => void onSplitButton());
     paintSplitButton();
 
+    // What the split button shows now. The strip refreshes many times a
+    // second, and a button repainted between mousedown and mouseup never
+    // gets its click.
+    let paintedSplit: string | undefined;
     function paintSplitButton() {
         const split = !!state?.split;
+        const painted = `${split} ${!state}`;
+        if (painted === paintedSplit) {
+            return;
+        }
+        paintedSplit = painted;
         const label = split ? "Single view" : "Split horizontally";
         splitButton.title = split ? "Single view: keep the focused pane tab, the other keeps running" : "Split horizontally: show two pane tabs, one above the other";
         splitButton.setAttribute("aria-label", label);
