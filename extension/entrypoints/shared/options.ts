@@ -1,3 +1,4 @@
+import { applyInterfaceTheme } from "./interfaceTheme";
 import type {
     AgentInfo,
     RequestBrowserStatus,
@@ -49,7 +50,12 @@ const accents = import.meta.glob<string>("../../../internal/cmd/themes/*.json", 
 const swatches = document.getElementById("theme-swatches")!;
 const preview = document.getElementById("theme-preview")!;
 
+const darkScheme = window.matchMedia("(prefers-color-scheme: dark)");
+
 function previewTheme() {
+    const effectiveTheme = (darkScheme.matches && themeDarkEl.value) || themeEl.value;
+    const effectiveKey = `../../../internal/cmd/themes/${effectiveTheme}.json`;
+    applyInterfaceTheme(backgrounds[effectiveKey], foregrounds[effectiveKey]);
     const key = `../../../internal/cmd/themes/${themeEl.value}.json`;
     preview.style.backgroundColor = backgrounds[key] ?? "";
     preview.style.color = foregrounds[key] ?? "";
@@ -82,6 +88,8 @@ function renderSwatches() {
 }
 
 themeEl.addEventListener("change", previewTheme);
+themeDarkEl.addEventListener("change", previewTheme);
+darkScheme.addEventListener("change", previewTheme);
 fontSizeEl.addEventListener("input", previewTheme);
 
 function setStatus(message: string, kind: "ok" | "error" | "" = "") {

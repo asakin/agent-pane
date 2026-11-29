@@ -1,3 +1,4 @@
+import { applyInterfaceTheme } from "./interfaceTheme";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebLinksAddon } from "@xterm/addon-web-links";
@@ -166,6 +167,7 @@ async function applyTheme(terminal: Terminal, variant: "light" | "dark") {
         return;
     }
     terminal.options.theme = resp.result.theme;
+    applyInterfaceTheme(terminal.options.theme?.background, terminal.options.theme?.foreground);
 }
 
 function useBlockCursor(terminal: Terminal) {
@@ -636,6 +638,7 @@ async function main() {
     const viewAt = (slot: Slot): View => views[slot] ?? makeView(slot);
 
     const topView = makeView(0);
+    applyInterfaceTheme(topView.terminal.options.theme?.background, topView.terminal.options.theme?.foreground);
 
     mountFontSizeControls(fontSizeHost, liveViews, () => focusedView()?.terminal.focus(), xtermConfig);
     mountQuickSettings(settingsHost, {
