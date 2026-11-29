@@ -732,6 +732,24 @@ div#terminal.at-views {
     display: none;
 }
 
+/* One view's session failed: the message and a Retry cover that view only. */
+.at-view__error {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 16px;
+    box-sizing: border-box;
+    background: #fff;
+
+    @media (prefers-color-scheme: dark) {
+        background: #1d1f21;
+    }
+}
+
 /* The focused view of a split; typing and Send tab go to it. */
 .at-views--split .at-view {
     border-left: 3px solid transparent;
