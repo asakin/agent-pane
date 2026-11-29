@@ -6,13 +6,16 @@ export interface ThemeChoice {
 
 export const THEME_DEFAULT = "Tomorrow Night";
 
-/** Popular dark themes, the default first: the side panel's Settings picker. */
+/** Popular dark and light themes, the default first: the side panel's Settings picker. */
 export const THEME_CHOICES: readonly ThemeChoice[] = [
     { value: THEME_DEFAULT, label: "Tomorrow Night" },
     { value: "Dracula", label: "Dracula" },
     { value: "Builtin Solarized Dark", label: "Solarized Dark" },
     { value: "nord", label: "Nord" },
     { value: "GruvboxDark", label: "Gruvbox Dark" },
+    { value: "GitHub-Light-Default", label: "GitHub Light" },
+    { value: "Builtin Solarized Light", label: "Solarized Light" },
+    { value: "GruvboxLight", label: "Gruvbox Light" },
 ];
 
 /**
