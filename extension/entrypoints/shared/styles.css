@@ -1493,7 +1493,7 @@ body.at-options {
     height: 26px;
     overflow: hidden;
 }
-.at-pane :is(.at-launcher__menu, .at-running__menu, .at-settings__menu) {
+.at-pane :is(.at-launcher__menu, .at-running__menu, .at-settings__menu, .at-tabs__overview) {
     box-sizing: border-box;
     max-width: calc(100vw - 16px);
     max-height: calc(100dvh - 96px);
@@ -1655,3 +1655,25 @@ body.at-options {
 }
 .at-tabs--lower .at-tabs__list { max-width: 100%; }
 .at-pane .at-split[aria-pressed="true"] { color: var(--pane-accent); }
+
+.at-pane .at-tabs__overview-item:is(:hover, :focus-visible, .at-tabs__overview-item--active) {
+    background: var(--pane-hover);
+}
+.at-pane[data-density="compact"] {
+    .at-tabs { height: 28px; min-height: 28px; padding-inline: 3px; }
+    .at-tabs__tab { gap: 3px; padding-inline: 5px 3px; }
+    .at-footer { padding: 3px 5px; }
+    .at-send { height: 22px; }
+    :is(.at-launcher__menu, .at-running__menu, .at-settings__menu, .at-tabs__overview) {
+        padding: 8px;
+        border-radius: 8px;
+        font-size: 12px;
+    }
+    :is(.at-launcher__menu h2, .at-settings__heading, .at-running__heading) {
+        font-size: 15px;
+        margin-bottom: 4px;
+    }
+    :is(.at-launcher__menu input, .at-settings__field select) { padding: 4px 6px; }
+    .at-launcher__item { min-height: 28px; padding-block: 2px; }
+    .at-launcher__item .at-launcher__icon { width: 21px; height: 21px; }
+}

@@ -1,3 +1,4 @@
+import { iconMarkup } from "./agentIcons.ts";
 import type { WindowTabState } from "./windowTabs.ts";
 import { type PaneStatus, statusMark } from "./paneStatus.ts";
 import { visibleIds } from "./splitView.ts";
@@ -37,6 +38,7 @@ export function dropSlot(boxes: { left: number; width: number }[], x: number): n
     return i < 0 ? boxes.length : i;
 }
 
+const paintedIcons = new WeakMap<HTMLElement, { app: string; source: string }>();
 const listHandlers = new WeakMap<HTMLElement, TabStripHandlers>();
 // The pane tab being dragged in each list, so a drag from elsewhere is ignored.
 const dragging = new WeakMap<HTMLElement, string>();
@@ -105,6 +107,7 @@ export function renderTabList(
     titles: Map<string, string>,
     handlers: TabStripHandlers,
     statuses: Map<string, PaneStatus> = new Map(),
+    icons: ReadonlyMap<string, string> = new Map(),
 ) {
     if (!listHandlers.has(list)) {
         watchDrops(list);
@@ -137,6 +140,14 @@ export function renderTabList(
             tab.className = className;
         }
         tab.setAttribute("aria-pressed", String(id === state.activeId));
+        const icon = tab.querySelector<HTMLElement>(".at-tabs__icon")!;
+        const app = entry.app || "";
+        const source = icons.get(app) || "";
+        const painted = paintedIcons.get(icon);
+        if (!painted || painted.app !== app || painted.source !== source) {
+            icon.innerHTML = iconMarkup(source, !app);
+            paintedIcons.set(icon, { app, source });
+        }
         const dot = tab.querySelector(".at-tabs__status") as HTMLElement | null;
         if (dot) {
             const dotClass = mark?.className ?? "at-tabs__status";
@@ -286,6 +297,8 @@ export function openTabOverview(list: HTMLElement): HTMLElement {
         if (dot && !(dot as HTMLElement).hidden) {
             item.appendChild(dot.cloneNode(true));
         }
+        const icon = tab.querySelector(".at-tabs__icon");
+        if (icon) item.appendChild(icon.cloneNode(true));
         const label = doc.createElement("span");
         label.className = "at-tabs__overview-label";
         label.textContent = tab.title || tab.querySelector(".at-tabs__label")?.textContent || id;
@@ -324,6 +337,10 @@ function createTabButton(list: HTMLElement, id: string, handlers: TabStripHandle
     status.setAttribute("role", "img");
     status.hidden = true;
     tab.appendChild(status);
+    const icon = doc.createElement("span");
+    icon.className = "at-tabs__icon at-launcher__icon";
+    icon.setAttribute("aria-hidden", "true");
+    tab.appendChild(icon);
 
     const label = doc.createElement("span");
     label.className = "at-tabs__label";

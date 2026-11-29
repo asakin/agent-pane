@@ -6,6 +6,8 @@ Notable changes to Agent Pane, newest first. The format follows [Keep a Changelo
 
 ### Added
 
+- Pane tabs display their agent’s icon. Settings offers Compact and Comfortable interface sizes. Compact is the default.
+
 - When the pane tabs do not fit, they narrow first, then the strip scrolls sideways (a mouse wheel scrolls it too) with the active pane tab kept in sight, and a ⌄ button after the strip lists every pane tab to pick from.
 - **Split horizontally**, a button in the side panel's tab strip, shows two pane tabs at once, one above the other. Both keep running and drawing; typing, paste, **Send tab**, **Teach agent** and the Chrome tab lock act on the focused one, which is marked, and an approval prompt still names the pane tab that asked. Drag the divider, or move it with the arrow keys, to share the height. The same button returns to a single view, leaving the other pane tab running, and the split survives closing and reopening the side panel.
 - Coding agents started in a pane tab, from the launcher or typed in the pane tab's shell, are told when they start that they run in Agent Pane and to load the skill with `agent-pane --skill`, so they read the page beside them without **Teach agent** ([RFC 0005](docs/rfcs/0005-skill-delivery-in-pane-tabs.md)). Each shipped agent definition has a `pane` adapter for this (Claude Code, Codex, Pi, OpenCode, Goose and Cursor), applied by `agent-pane exec-agent` and by links in `~/.local/share/agent-pane/shims`, which is first on `PATH` in pane tabs only. Agents run in other terminals are not affected. `agent-pane doctor` checks the new `integrations` and `shims`.

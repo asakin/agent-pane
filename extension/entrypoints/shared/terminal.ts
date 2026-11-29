@@ -459,10 +459,16 @@ async function main() {
     const runningHost = document.createElement("div");
     strip.appendChild(runningHost);
 
+    let icons = new Map<string, string>();
+    let repaintCatalog: (() => void) | undefined;
     let launcher!: LauncherController;
     launcher = mountAgentLauncher(launcherHost, {
         onLaunch: (appId, cwd, split) => void newTab(appId, cwd, split),
         canLaunch: () => !!state,
+        onCatalog: agents => {
+            icons = new Map(agents.map(agent => [agent.id, agent.icon ?? ""]));
+            repaintCatalog?.();
+        },
     });
 
     const fontSizeHost = document.createElement("div");
@@ -984,15 +990,12 @@ async function main() {
         backendLabel.textContent = backendNames.get(state!.activeId) ?? "";
         const renderBar = (bar: HTMLElement, slot: Slot) => {
             const selected = desiredId(slot);
-            const previous = bar.querySelector(".at-tabs__tab--active");
             renderTabList(bar, { ...state!, activeId: selected }, titles, {
                 onSelect: (id) => void switchTo(id, slot),
                 onClose: (id) => void closeTab(id),
                 onMove: (id, position) => void moveTo(id, position),
                 onRename: (id, name) => void renameTab(id, name),
-            }, statuses);
-            const active = bar.querySelector(".at-tabs__tab--active");
-            if (previous !== active) active?.scrollIntoView({ block: "nearest", inline: "nearest" });
+            }, statuses, icons);
         };
         list.setAttribute("aria-label", state!.split ? "Top pane tabs" : "Pane tabs");
         renderBar(list, state!.split ? 0 : singleSlot);
@@ -1002,6 +1005,8 @@ async function main() {
         paintSplitButton();
         void refreshStatus();
     };
+
+    repaintCatalog = () => { if (state) refreshStrip(); };
 
     // A name the person set replaces the terminal's title in the strip, and
     // goes to the host with the layout, so a Durable pane tab keeps it.

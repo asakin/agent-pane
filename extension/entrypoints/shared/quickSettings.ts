@@ -60,6 +60,14 @@ export function mountQuickSettings(
     host.classList.add("at-settings");
     host.replaceChildren();
 
+    const densityKey = "agent-pane.interfaceDensity";
+    const applyDensity = () => {
+        doc.body.dataset.density = localStorage.getItem(densityKey) === "comfortable" ? "comfortable" : "compact";
+    };
+    applyDensity();
+    window.addEventListener("storage", event => {
+        if (event.key === densityKey || event.key === null) applyDensity();
+    });
     let menu: HTMLElement | null = null;
 
     const button = doc.createElement("button");
@@ -150,7 +158,17 @@ export function mountQuickSettings(
             dark.textContent = `In dark mode, pane tabs use ${view.darkTheme}, set in Options.`;
             rows.push(dark);
         }
-        rows.push(check, status);
+        const density = doc.createElement("select");
+        density.add(new Option("Compact", "compact"));
+        density.add(new Option("Comfortable", "comfortable"));
+        density.value = doc.body.dataset.density ?? "compact";
+        density.addEventListener("change", () => {
+            localStorage.setItem(densityKey, density.value);
+            applyDensity();
+            const rect = button.getBoundingClientRect();
+            panel.style.top = `${rect.bottom + 4}px`;
+        });
+        rows.push(field("Interface size", density), check, status);
 
         const all = doc.createElement("button");
         all.type = "button";

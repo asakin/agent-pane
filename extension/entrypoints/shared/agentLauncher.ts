@@ -131,6 +131,7 @@ export function mountAgentLauncher(
         /** split: the pane tab opens in a split beside the focused one. */
         onLaunch: (appId: string, cwd?: string, split?: boolean) => void;
         canLaunch: () => boolean;
+        onCatalog: (agents: AgentInfo[]) => void;
     },
 ): LauncherController {
     host.classList.add("at-launcher");
@@ -368,6 +369,7 @@ export function mountAgentLauncher(
     const reload = async () => {
         const catalog = await fetchCatalog();
         agents = catalog.agents;
+        handlers.onCatalog(agents);
         alphabetical = catalog.alphabetical;
         recent = await loadRecent();
         lastApp = resolveLastApp(await loadLastApp(), agents);
