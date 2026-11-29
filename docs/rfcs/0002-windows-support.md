@@ -1,8 +1,8 @@
 # RFC 0002: Windows support
 
 - **Status:** Implemented
-- **Implemented in:** #63
-- **Issue:** #47
+- **Implemented in:** Former pull request 63
+- **Issue:** Former issue 47
 - **Author:** Tessl, for @asakin
 
 ## Summary
@@ -11,7 +11,7 @@ Ship Agent Pane on Windows x86_64 with the same product shape as on macOS and Li
 
 ## Motivation
 
-Agent Pane runs on macOS and Linux only. Windows users of Chrome, Edge and Brave who run Claude Code, Codex or other coding agents on Windows (not inside WSL) cannot use it. #18 asks for Windows support and lists a scope; RFC 0001 lists Windows only under Future possibilities. `rfcs/README.md` calls for an RFC because Windows support changes what the installer puts on a machine, how Agent Pane is distributed, and the page-access trust boundary.
+Agent Pane runs on macOS and Linux only. Windows users of Chrome, Edge and Brave who run Claude Code, Codex or other coding agents on Windows (not inside WSL) cannot use it. former issue 18 asks for Windows support and lists a scope; RFC 0001 lists Windows only under Future possibilities. `rfcs/README.md` calls for an RFC because Windows support changes what the installer puts on a machine, how Agent Pane is distributed, and the page-access trust boundary.
 
 What the repository has today:
 
@@ -53,9 +53,9 @@ The `go-windows` CI job runs `go vet`, `go test` and `go build` on `windows-late
 
 ## Reference-level explanation
 
-### Which parts of #18 this RFC keeps, changes or drops
+### Which parts of former issue 18 this RFC keeps, changes or drops
 
-| #18 scope or criterion | Decision | Why |
+| former issue 18 scope or criterion | Decision | Why |
 | --- | --- | --- |
 | Bundle and use Agent Pane's private herdr-core on Windows | **Keep**, as the Durable (preview) backend | The core is already shipped and checked on the other platforms; Windows gets the same, with a multi-file layout. |
 | "Agent Pane uses the Herdr-core-backed terminal/session path on Windows" | **Change:** Built-in stays the default on Windows; Durable is offered, not forced | Durable is a preview everywhere. Making it the only backend on one platform would ship the least tested platform on the least tested backend with no fallback. RFC 0001's stage 6 decides the default for every platform together. |
@@ -214,7 +214,7 @@ The same checks and messages as today, with Windows sources:
 
 Alternatives considered:
 
-- **Durable only on Windows (#18's acceptance criterion).** Avoids testing the Built-in ConPTY path. But Durable is a preview with readiness checks not yet passed on any platform, and Windows would have no fallback when the core fails. Rejected for now; RFC 0001's stage 6 can make Durable the default on Windows with the others.
+- **Durable only on Windows (former issue 18's acceptance criterion).** Avoids testing the Built-in ConPTY path. But Durable is a preview with readiness checks not yet passed on any platform, and Windows would have no fallback when the core fails. Rejected for now; RFC 0001's stage 6 can make Durable the default on Windows with the others.
 - **Point Windows users to WSL.** Agent Pane already runs in WSL2 with a Linux browser, and a Windows browser could reach a WSL host through a wrapper. But the agents and files would be in WSL, not the person's Windows projects, and native-messaging hosts across the WSL boundary are brittle. Worth a README note, not a substitute.
 - **A PowerShell port of `place.sh`.** Keeps "the archive's own script places it" as on Unix, but duplicates 447 lines of careful shell in a third language, again repeated in `doctor.go`. Rejected in favor of a Go placing step that doctor can share.
 - **Move every platform to the Go placing step.** Would remove the shell duplication everywhere, but changes a tested installer on two platforms for a third. Left as a [future possibility](#future-possibilities).
@@ -224,7 +224,7 @@ Alternatives considered:
 - **Page access in the first Windows release.** Possible: its commits would come before the documentation commit in [Rollout](#rollout), and the pull request would wait for them. Not proposed, to keep the trust-boundary review separate.
 - **Merging each piece into `main` on its own.** Smaller pull requests, but none of the pieces gives a working Windows product alone, so `main` would carry partial, unusable Windows code for as long as the series takes, every piece would pay its own round of CI and review, and nothing would be tested end to end until the last merge. Rejected for one pull request with ordered commits.
 
-Cost of doing nothing: Agent Pane stays unavailable to Windows users outside WSL, and #18 stays open.
+Cost of doing nothing: Agent Pane stays unavailable to Windows users outside WSL, and former issue 18 stays open.
 
 ## Prior art
 

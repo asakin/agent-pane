@@ -60,6 +60,7 @@ archives:
     name_template: "agent-pane-{{ .Version }}-{{ .Os }}_{{ .Arch }}"
     files:
       - README.md
+      - THIRD_PARTY_NOTICES.md
       - LICENSE
       - completions/*
       - src: extension/dist/chrome-mv3/*
@@ -97,6 +98,7 @@ archives:
         formats: ["zip"]
     files:
       - README.md
+      - THIRD_PARTY_NOTICES.md
       - LICENSE
       - src: extension/dist/chrome-mv3/*
         dst: extensions/chrome

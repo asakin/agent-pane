@@ -1,6 +1,6 @@
 # Security policy
 
-Agent Pane runs local shells and coding agents with your user account's permissions. It is experimental software, not a sandbox. Read the [security model and limitations](README.md#security) before using it.
+Agent Pane runs local shells and coding agents with your user account's permissions. It is experimental software, not a sandbox. Read the [security model and limitations](docs/how-it-works.md#security) before using it.
 
 ## Reporting a vulnerability
 

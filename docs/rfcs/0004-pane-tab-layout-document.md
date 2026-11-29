@@ -1,8 +1,8 @@
 # RFC 0004: A layout document for Durable pane tabs
 
 - **Status:** Implemented
-- **Implemented in:** #92
-- **Issue:** #90
+- **Implemented in:** Former pull request 92
+- **Issue:** Former issue 90
 - **Author:** Claude, for @asakin
 
 ## Summary
@@ -25,7 +25,7 @@ Three things follow from that split.
 
 **No other client can see the arrangement.** The core holds a flat set of terminals. A client that lists them, such as a Herdr app that has Agent Pane's core added as a machine or a tool that shows agents across several cores, can group by the window label but has no order, no tab names and no notion of a space. It has to invent one.
 
-**The shortcut is to borrow another app's labels.** Putting the Herdr app's `herdr.space` and `herdr.tab` labels on pane tabs makes a Herdr app place them, and that was tried in [#88](https://github.com/asakin/agent-pane/pull/88). Those labels are an instruction to a Herdr app, not a description of Agent Pane's layout: the pane tabs appear as a space Herdr made, named Herdr's way, and Herdr writes its own layout document into Agent Pane's core. [docs/herdr-core-integration.md](../herdr-core-integration.md) already says not to use them unless intentionally interoperating with the Herdr app.
+**The shortcut is to borrow another app's labels.** Putting the Herdr app's `herdr.space` and `herdr.tab` labels on pane tabs makes a Herdr app place them, and that was tried in former pull request 88. Those labels are an instruction to a Herdr app, not a description of Agent Pane's layout: the pane tabs appear as a space Herdr made, named Herdr's way, and Herdr writes its own layout document into Agent Pane's core. [docs/architecture/durable-backend.md](../architecture/durable-backend.md) already says not to use them unless intentionally interoperating with the Herdr app.
 
 ## Guide-level explanation
 
@@ -113,7 +113,7 @@ The document logic is tested against the fake core in `internal/cmd`, and agains
 
 ## Rationale and alternatives
 
-- **The Herdr app's labels ([#88](https://github.com/asakin/agent-pane/pull/88)).** Small, and it makes a Herdr app show the pane tabs at once. It hands the arrangement to another app, gives every reader Herdr's naming, and helps no client that is not a Herdr app.
+- **The Herdr app's labels (former pull request 88).** Small, and it makes a Herdr app show the pane tabs at once. It hands the arrangement to another app, gives every reader Herdr's naming, and helps no client that is not a Herdr app.
 - **More `agent-pane.*` labels** (order, space, name). No new mechanism, but an arrangement spread over per-terminal labels cannot be changed atomically, and several hosts would race on it.
 - **`storage.local` in the extension.** Survives a Chrome restart, but only that browser profile can read it, and no other client sees it.
 - **A shape of Agent Pane's own.** Free of any dependency, but every reader needs code for it, and the two shapes describe the same things.

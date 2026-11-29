@@ -1,8 +1,8 @@
 # RFC 0003: Browser control setup
 
 - **Status:** Implemented
-- **Implemented in:** #85
-- **Issue:** #74
+- **Implemented in:** Former pull request 85
+- **Issue:** Former issue 74
 - **Author:** Tessl, for @asakin
 
 ## Summary
