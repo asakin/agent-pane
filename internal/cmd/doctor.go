@@ -43,7 +43,7 @@ type installLayout struct {
 
 const (
 	nativeHostName    = "com.agentpane.native"
-	nativeHostSummary = "Claude Code, Codex and Pi in a real terminal, in Chrome's side panel."
+	nativeHostSummary = "All your terminal coding agents, in a real terminal in Chrome's side panel."
 	extensionOrigin   = "chrome-extension://eakooboihfgnikdhdldcmoiafgioeglm/"
 	spawnAgentLabel   = "com.agentpane.spawn"
 	skillMarker       = ".agent-pane-managed"

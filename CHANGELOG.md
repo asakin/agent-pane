@@ -16,6 +16,8 @@ Notable changes to Agent Pane, newest first. The format follows [Keep a Changelo
 
 ### Changed
 
+- The extension's, the program's and the native host's descriptions no longer list three agents: "All your terminal coding agents, in a real terminal in Chrome's side panel."
+
 - Each half of a horizontal split now has its own themed tab bar. Split opens the adjacent tab immediately, and selecting the opposite pane’s tab swaps the two terminals.
 
 - The side panel shows the selected pane tab’s terminal backend in the footer and has a new tab strip, searchable agent launcher, and page-read approval card. Options groups settings by task and previews terminal colors and font size before saving.

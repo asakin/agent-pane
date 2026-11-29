@@ -184,7 +184,7 @@ write_manifest() {
 	if write_if_changed "$path" <<EOF; then
 {
     "name": "com.agentpane.native",
-    "description": "Claude Code, Codex and Pi in a real terminal, in Chrome's side panel.",
+    "description": "All your terminal coding agents, in a real terminal in Chrome's side panel.",
     "type": "stdio",
     "path": "$(json_escape "$host")",
     "allowed_origins": [
