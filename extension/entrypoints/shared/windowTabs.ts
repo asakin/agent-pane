@@ -9,6 +9,7 @@ import type {
     ResponseLayoutTTY,
 } from "./rpc";
 import { layoutParams, newRunId as makeRunId } from "./runningTabs";
+import { type Split, checkedSplit, otherInSplit, replaceSplitId, splitSlot } from "./splitView";
 import { type TabLock, closeMissingLocks, isTabLock } from "./tabLock";
 
 export type WindowTab = TabLock & {
@@ -30,7 +31,10 @@ export type WindowTab = TabLock & {
 
 export type WindowTabState = {
     tabs: WindowTab[];
+    /** The focused pane tab. */
     activeId: string;
+    /** Two pane tabs shown one above the other; absent for a single view. */
+    split?: Split;
 };
 
 function isWindowTab(value: unknown): value is WindowTab {
@@ -95,7 +99,7 @@ export async function loadWindowState(windowId: number): Promise<WindowTabState 
         return null;
     }
     // Locked Chrome tabs may have closed while the side panel was shut.
-    const checked = await closeMissingLocks(state, chromeTabExists);
+    const checked = await closeMissingLocks(checkedSplit(state), chromeTabExists);
     if (checked !== state) {
         // The closed marks are also held in memory and saved with the next
         // state change, so a failed write must not block restoring terminals.
@@ -230,13 +234,20 @@ export async function ensureWindowAlive(windowId: number, ttyId: string): Promis
     }
 }
 
-/** Drop a dead id; pick a new activeId. Returns null if tabs empty. */
+/**
+ * Drop a dead id; pick a new activeId. A split showing it ends, and the
+ * pane tab beside it keeps the focus. Returns null if tabs empty.
+ */
 export function pruneTab(state: WindowTabState, deadId: string): WindowTabState | null {
     const deadIndex = state.tabs.findIndex((tab) => tab.id === deadId);
     const tabs = state.tabs.filter((tab) => tab.id !== deadId);
     const fallback = tabs[0];
     if (!fallback) {
         return null;
+    }
+    const { split, ...rest } = state;
+    if (split && splitSlot(split, deadId) !== null) {
+        return { ...rest, tabs, activeId: otherInSplit(split, deadId) };
     }
     let activeId = state.activeId;
     if (activeId === deadId) {
@@ -246,14 +257,17 @@ export function pruneTab(state: WindowTabState, deadId: string): WindowTabState 
     if (!tabs.some((tab) => tab.id === activeId)) {
         activeId = fallback.id;
     }
-    return { tabs, activeId };
+    return { ...state, tabs, activeId };
 }
 
 /** Points a pane tab at its replacement PTY session, and the host's pane id. */
 export function replaceTabId(state: WindowTabState, oldId: string, nextId: string, pane?: string): WindowTabState {
+    const split = replaceSplitId(state.split, oldId, nextId);
     return {
+        ...state,
         tabs: state.tabs.map((tab) => tab.id === oldId ? { ...tab, id: nextId, ...(pane ? { pane } : {}) } : tab),
         activeId: state.activeId === oldId ? nextId : state.activeId,
+        ...(split ? { split } : {}),
     };
 }
 

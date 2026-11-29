@@ -10,6 +10,8 @@ export type LauncherController = {
     setLaunchEnabled: (enabled: boolean) => void;
     refreshCatalog: () => Promise<void>;
     rememberApp: (appId: string, bump: boolean) => Promise<void>;
+    /** Opens the agent menu; with split, the pane tab picked opens in a split. */
+    openMenu: (split?: boolean) => Promise<void>;
 };
 
 export type MenuAgent = Pick<AgentInfo, "id" | "name" | "icon" | "enabled" | "available">;
@@ -126,7 +128,8 @@ export async function chooseFolder(): Promise<string> {
 export function mountAgentLauncher(
     host: HTMLElement,
     handlers: {
-        onLaunch: (appId: string, cwd?: string) => void;
+        /** split: the pane tab opens in a split beside the focused one. */
+        onLaunch: (appId: string, cwd?: string, split?: boolean) => void;
         canLaunch: () => boolean;
     },
 ): LauncherController {
@@ -138,6 +141,8 @@ export function mountAgentLauncher(
     let recent: string[] = [];
     let lastApp = SHELL_ID;
     let menuOpen = false;
+    // The open menu was opened for a new pane tab in a split.
+    let menuSplit = false;
     let launchEnabled = true;
     let menuEl: HTMLElement | null = null;
     let menuItems: HTMLButtonElement[] = [];
@@ -232,12 +237,12 @@ export function mountAgentLauncher(
         menuEl.style.top = `${r.bottom + 4}px`;
     };
 
-    const selectItem = async (appId: string, cwd?: string) => {
+    const selectItem = async (appId: string, cwd?: string, split = false) => {
         if (cwd === undefined) {
             await remember(appId, false);
             closeMenu();
             if (handlers.canLaunch()) {
-                handlers.onLaunch(appId);
+                handlers.onLaunch(appId, undefined, split);
             }
             return;
         }
@@ -253,7 +258,7 @@ export function mountAgentLauncher(
             return;
         }
         await remember(appId, false);
-        handlers.onLaunch(appId, picked);
+        handlers.onLaunch(appId, picked, split);
     };
 
     const onMenuKey = (e: KeyboardEvent) => {
@@ -287,11 +292,12 @@ export function mountAgentLauncher(
 
     const menuIds = () => [...orderMenu(agents, recent, alphabetical).map((agent) => agent.id), SHELL_ID];
 
-    const openMenu = async () => {
+    const openMenu = async (split = false) => {
         if (menuOpen) {
             closeMenu();
             return;
         }
+        menuSplit = split;
         await reload();
         menuEl = document.createElement("div");
         menuEl.className = "at-launcher__menu";
@@ -316,7 +322,7 @@ export function mountAgentLauncher(
                 item.appendChild(check);
             }
             item.addEventListener("click", (event) => {
-                void selectItem(id, event.shiftKey ? "" : undefined);
+                void selectItem(id, event.shiftKey ? "" : undefined, menuSplit);
             });
             menuEl!.appendChild(item);
             menuItems.push(item);
@@ -327,7 +333,9 @@ export function mountAgentLauncher(
 
         const hint = document.createElement("div");
         hint.className = "at-launcher__hint";
-        hint.textContent = "shift+click to launch in a folder";
+        hint.textContent = menuSplit
+            ? "Opens in the split. shift+click to launch in a folder"
+            : "shift+click to launch in a folder";
         menuEl.appendChild(hint);
 
         document.body.appendChild(menuEl);
@@ -380,5 +388,6 @@ export function mountAgentLauncher(
         },
         refreshCatalog: reload,
         rememberApp: remember,
+        openMenu: (split?: boolean) => openMenu(split),
     };
 }

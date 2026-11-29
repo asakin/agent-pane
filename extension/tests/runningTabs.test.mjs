@@ -141,6 +141,9 @@ test("a panel takes back its window's pane tabs at start in their order, with lo
     assert.deepEqual(restored.tabs.map((t) => t.id), ["held", "a", "b", "c"]);
     assert.equal(restored.tabs[0].cwd, "/w");
     assert.equal(restored.activeId, "held", "the panel's own active tab stays");
+    const split = { top: "held", bottom: "other", ratio: 0.5 };
+    const withSplit = { tabs: [...held.tabs, { id: "other", app: "" }], activeId: "held", split };
+    assert.deepEqual((await restoreAtStart(withSplit, listed, "7@r1", "r1", exists(20))).split, split, "the panel's split stays");
     assert.deepEqual(restored.tabs.slice(1).map((t) => [t.lockedTabId, t.lockedTabClosed]), [[20, undefined], [undefined, undefined], [21, true]]);
 
     // With nothing of its own, the space's active one is active.

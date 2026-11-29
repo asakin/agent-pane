@@ -47,6 +47,22 @@ import { createApprovalPrompts, createReadNotice, mountSendTab, mountTeach, send
 import { isOwnExtensionPage } from "./sender";
 import { describeUrl } from "./tabLock";
 import { type PaneStatus, isStatusMessage, parseStatus } from "./paneStatus";
+import {
+    DEFAULT_SPLIT_RATIO,
+    MAX_SPLIT_RATIO,
+    MIN_SPLIT_RATIO,
+    type Slot,
+    clampRatio,
+    createResizeSender,
+    focusSlot,
+    otherInSplit,
+    ratioForKey,
+    selectTab,
+    splitSlot,
+    splitWith,
+    unsplit,
+    visibleIds,
+} from "./splitView";
 import { listedTabs, mountRunningTabs, type OfferedSpace, openSpace, restoreAtStart, serialReporter, splitRunning } from "./runningTabs";
 
 const terminalFontFamily = "JetBrainsMono Nerd Font Mono";
@@ -196,37 +212,13 @@ async function createEphemeralTTY(size: TtyDimensions): Promise<{ id: string; ur
 
 type TtySize = TtyDimensions & { tty: string };
 
-function sameTtySize(a: TtySize, b: TtySize): boolean {
-    return a.tty === b.tty && a.cols === b.cols && a.rows === b.rows;
-}
-
-function createResizeSender() {
-    let latest: TtySize | null = null;
-    let inflight = false;
-
-    const kick = () => {
-        if (inflight || !latest) {
-            return;
-        }
-        inflight = true;
-        const target = latest;
-        void browser.runtime.sendMessage<RequestResizeTTY>({
-            jsonrpc: "2.0",
-            id: crypto.randomUUID(),
-            method: "tty.resize",
-            params: { tty: target.tty, cols: target.cols, rows: target.rows },
-        }).finally(() => {
-            inflight = false;
-            if (latest && !sameTtySize(latest, target)) {
-                kick();
-            }
-        });
-    };
-
-    return (target: TtySize) => {
-        latest = target;
-        kick();
-    };
+function sendResize(target: TtySize): Promise<unknown> {
+    return browser.runtime.sendMessage<RequestResizeTTY>({
+        jsonrpc: "2.0",
+        id: crypto.randomUUID(),
+        method: "tty.resize",
+        params: { tty: target.tty, cols: target.cols, rows: target.rows },
+    });
 }
 
 function watchTerminalBox(
@@ -277,11 +269,11 @@ async function saveFontSize(size: number) {
     }
 }
 
-/** Top-right −/+ buttons that change the terminal font size live. */
+/** Top-right −/+ buttons that change every terminal view's font size live. */
 function mountFontSizeControls(
     host: HTMLElement,
-    terminal: Terminal,
-    fit: FitAddon,
+    views: () => { terminal: Terminal; fit: FitAddon }[],
+    refocus: () => void,
     xtermConfig: Record<string, unknown>,
 ) {
     host.className = "at-fontsize";
@@ -303,7 +295,7 @@ function mountFontSizeControls(
     const smaller = makeButton("−", "Decrease font size", -1);
     const larger = makeButton("+", "Increase font size", 1);
 
-    let size = clampFontSize(terminal.options.fontSize);
+    let size = clampFontSize(views()[0]?.terminal.options.fontSize);
     let saveChain: Promise<void> = Promise.resolve();
 
     const sync = () => {
@@ -314,7 +306,7 @@ function mountFontSizeControls(
     async function change(delta: number) {
         const next = stepFontSize(size, delta);
         if (next === size) {
-            terminal.focus();
+            refocus();
             return;
         }
         size = next;
@@ -323,13 +315,15 @@ function mountFontSizeControls(
         if (size !== next) {
             return;
         }
-        terminal.options.fontSize = next;
-        // fit() resizes cols/rows; onResize then sends tty.resize.
-        fit.fit();
-        if (terminal.rows > 0) {
-            terminal.refresh(0, terminal.rows - 1);
+        for (const { terminal, fit } of views()) {
+            terminal.options.fontSize = next;
+            // fit() resizes cols/rows; onResize then sends tty.resize.
+            fit.fit();
+            if (terminal.rows > 0) {
+                terminal.refresh(0, terminal.rows - 1);
+            }
         }
-        terminal.focus();
+        refocus();
         saveChain = saveChain
             .then(() => saveFontSize(next))
             .catch((err) => console.error("font size save failed:", err));
@@ -415,6 +409,7 @@ async function main() {
         return;
     }
 
+    const xtermConfig = xtermResp.result;
     const strip = document.getElementById("tab-strip");
     const statusBar = document.getElementById("status-bar");
     const sendTabHost = document.getElementById("send-tab");
@@ -463,12 +458,15 @@ async function main() {
 
     let launcher!: LauncherController;
     launcher = mountAgentLauncher(launcherHost, {
-        onLaunch: (appId, cwd) => void newTab(appId, cwd),
+        onLaunch: (appId, cwd, split) => void newTab(appId, cwd, split),
         canLaunch: () => !!state,
     });
 
     const fontSizeHost = document.createElement("div");
     strip.appendChild(fontSizeHost);
+
+    const splitButton = document.createElement("button");
+    strip.appendChild(splitButton);
 
     const settingsHost = document.createElement("div");
     strip.appendChild(settingsHost);
@@ -510,34 +508,131 @@ async function main() {
     // tty.list answer does not replace facts newer than it.
     let liveSeq = 0;
     const liveAt = new Map<string, number>();
-    let switchGen = 0;
-    let activeTtyId = "";
-    const scheduleResize = createResizeSender();
-    let ws: WebSocket | null = null;
-    let ptyAttach: PtyAttachHandle | null = null;
-    const reconnect = createReconnectBackoff();
+    // Bumped by each change of what the panel shows, so a pane tab still
+    // being created for an older one is ended instead of shown.
+    let changeGen = 0;
 
-    await loadTerminalFont(xtermResp.result);
-    const terminal = new Terminal(xtermResp.result);
-    useBlockCursor(terminal);
-    bindKeySequences(terminal);
-    const fitAddon = new FitAddon();
-    terminal.loadAddon(fitAddon);
-    terminal.loadAddon(new WebLinksAddon());
-    terminal.open(anchor);
+    await loadTerminalFont(xtermConfig);
 
-    terminal.onResize((size) => {
-        if (!activeTtyId) {
-            return;
+    // The terminal views: slot 0 on top, and the only one in a single view
+    // unless a split ended with the focus below; slot 1 below it in a split.
+    // Each has its own xterm, socket, resize sender and reconnect backoff,
+    // so both keep rendering and each one's input goes to its own session.
+    type View = {
+        slot: Slot;
+        host: HTMLElement;
+        terminal: Terminal;
+        fit: FitAddon;
+        /** The session the view is attached or attaching to. */
+        want: string;
+        /** The session the view's socket is attached to. */
+        tty: string;
+        /** Bumped by each attach and detach, so a stale one stands down. */
+        gen: number;
+        attaching: boolean;
+        ws: WebSocket | null;
+        attach: PtyAttachHandle | null;
+        reconnect: ReturnType<typeof createReconnectBackoff>;
+        resize: (target: TtySize) => void;
+    };
+
+    anchor.classList.add("at-views");
+    const viewHosts = [document.createElement("div"), document.createElement("div")] as const;
+    for (const host of viewHosts) {
+        host.className = "at-view";
+    }
+    const divider = document.createElement("div");
+    divider.className = "at-split__divider";
+    divider.hidden = true;
+    divider.tabIndex = 0;
+    divider.setAttribute("role", "separator");
+    divider.setAttribute("aria-orientation", "horizontal");
+    divider.setAttribute("aria-label", "Resize the split (Up and Down arrows)");
+    divider.setAttribute("aria-valuemin", String(Math.round(MIN_SPLIT_RATIO * 100)));
+    divider.setAttribute("aria-valuemax", String(Math.round(MAX_SPLIT_RATIO * 100)));
+    anchor.replaceChildren(viewHosts[0], divider, viewHosts[1]);
+
+    const views: [View | undefined, View | undefined] = [undefined, undefined];
+    // The slot a single view shows: the one the focused pane tab had when a
+    // split ended, so it keeps its terminal and session.
+    let singleSlot: Slot = 0;
+    // The divider's place for the next split.
+    let splitRatio = state?.split?.ratio ?? DEFAULT_SPLIT_RATIO;
+
+    // The pane tab slot should show; "" for a hidden one.
+    const desiredId = (slot: Slot): string => {
+        if (!state) {
+            return "";
         }
-        scheduleResize({ tty: activeTtyId, cols: size.cols, rows: size.rows });
-    });
+        if (state.split) {
+            return slot === 0 ? state.split.top : state.split.bottom;
+        }
+        return slot === singleSlot ? state.activeId : "";
+    };
+    const focusedSlot = (): Slot => state?.split ? (splitSlot(state.split, state.activeId) ?? 0) : singleSlot;
+    const focusedView = (): View | undefined => views[focusedSlot()];
+    const liveViews = (): View[] => views.filter((view): view is View => !!view);
 
-    void useWebglRenderer(terminal);
+    function makeView(slot: Slot): View {
+        const host = viewHosts[slot];
+        // A view made later takes the font size and theme the first has now.
+        const first = views[0];
+        const terminal = new Terminal(first
+            ? { ...xtermConfig, fontSize: first.terminal.options.fontSize, theme: first.terminal.options.theme }
+            : xtermConfig);
+        useBlockCursor(terminal);
+        bindKeySequences(terminal);
+        const fit = new FitAddon();
+        terminal.loadAddon(fit);
+        terminal.loadAddon(new WebLinksAddon());
+        terminal.open(host);
+        const view: View = {
+            slot,
+            host,
+            terminal,
+            fit,
+            want: "",
+            tty: "",
+            gen: 0,
+            attaching: false,
+            ws: null,
+            attach: null,
+            reconnect: createReconnectBackoff(),
+            resize: createResizeSender(sendResize),
+        };
+        terminal.onResize((size) => {
+            if (!view.tty) {
+                return;
+            }
+            view.resize({ tty: view.tty, cols: size.cols, rows: size.rows });
+        });
+        terminal.onTitleChange((title) => {
+            if (!view.tty || !state) {
+                return;
+            }
+            titles.set(view.tty, title);
+            hostTitled.delete(view.tty);
+            if (view.tty === state.activeId) {
+                document.title = `${title}  |  Agent Pane`;
+            }
+            refreshStrip();
+        });
+        // Clicking or tabbing into a view of a split focuses its pane tab.
+        host.addEventListener("focusin", () => void focusView(slot));
+        void useWebglRenderer(terminal);
+        views[slot] = view;
+        return view;
+    }
 
-    mountFontSizeControls(fontSizeHost, terminal, fitAddon, xtermResp.result);
+    const viewAt = (slot: Slot): View => views[slot] ?? makeView(slot);
+
+    const topView = makeView(0);
+
+    mountFontSizeControls(fontSizeHost, liveViews, () => focusedView()?.terminal.focus(), xtermConfig);
     mountQuickSettings(settingsHost, {
-        onThemeSaved: () => applyTheme(terminal, darkScheme.matches ? "dark" : "light"),
+        onThemeSaved: async () => {
+            await Promise.all(liveViews().map((view) => applyTheme(view.terminal, darkScheme.matches ? "dark" : "light")));
+        },
         onAlphabeticalSaved: () => launcher.refreshCatalog(),
     });
 
@@ -634,9 +729,16 @@ async function main() {
         || tabApp(state ?? { tabs: [], activeId: "" }, tty) || "Terminal";
     const prompts = createApprovalPrompts(approveHost, terminalName);
 
+    // Whether the focused view still shows tty, attached as it was at gen
+    // and taking input. Send tab and Teach agent deliver only then.
+    const isFocusedDestination = (view: View, tty: string, gen: number) =>
+        !!state && state.activeId === tty && focusedView() === view && view.tty === tty
+        && gen === view.gen && view.ws?.readyState === WebSocket.OPEN && !!view.attach;
+
     async function sendTab(format: PageFormat) {
         const agentTab = activeAgentTab();
-        if (!state || !agentTab || shownAgentId !== agentTab.id) {
+        const view = focusedView();
+        if (!state || !agentTab || !view || shownAgentId !== agentTab.id) {
             return;
         }
         const tabId = trackedTabId(agentTab, activeChromeTabId);
@@ -645,7 +747,7 @@ async function main() {
             return;
         }
         const tty = agentTab.id;
-        const gen = switchGen;
+        const gen = view.gen;
         // The same checks as an agent's read, with no approval to bypass.
         const pageApis = { tabs: browser.tabs, scripting: browser.scripting, blockedDomains: currentBlockedDomains };
         try {
@@ -656,16 +758,16 @@ async function main() {
                     return tab?.title || describeUrl(tab?.url ?? "");
                 },
                 checkBlocked: (sourceUrl) => assertTabNotBlocked(pageApis, tabId, sourceUrl),
-                // Still the pane tab it was clicked for and attached; the
-                // attachment itself says whether it is taking input yet.
-                isDestination: () => !!state && state.activeId === tty && activeTtyId === tty
-                    && gen === switchGen && ws?.readyState === WebSocket.OPEN && !!ptyAttach,
+                // Still the pane tab it was clicked for, focused and
+                // attached; the attachment itself says whether it is taking
+                // input yet.
+                isDestination: () => isFocusedDestination(view, tty, gen),
                 deliver: (content) => {
-                    const bytes = pasteBytes(content, terminal.modes.bracketedPasteMode);
-                    if (!ptyAttach?.sendInput(bytes)) {
+                    const bytes = pasteBytes(content, view.terminal.modes.bracketedPasteMode);
+                    if (!view.attach?.sendInput(bytes)) {
                         return false;
                     }
-                    terminal.scrollToBottom();
+                    view.terminal.scrollToBottom();
                     return true;
                 },
             });
@@ -673,7 +775,7 @@ async function main() {
                 notice("Not sent: the pane tab changed or was still reconnecting while the Chrome tab was read", true);
                 return;
             }
-            terminal.focus();
+            view.terminal.focus();
             notice(`Sent ${sent}`);
         } catch (err) {
             notice((err as Error).message, true);
@@ -683,18 +785,18 @@ async function main() {
     mountSendTab(sendTabHost, (format) => void sendTab(format));
     sendTabHost.hidden = false;
 
-    // Teach agent types a fixed prompt into the selected pane tab and
+    // Teach agent types a fixed prompt into the focused pane tab and
     // presses Enter, with the same destination checks as Send tab.
     async function teachAgent() {
         const tty = activeAgentTab()?.id;
-        if (!tty) {
+        const view = focusedView();
+        if (!tty || !view) {
             return;
         }
-        const gen = switchGen;
+        const gen = view.gen;
         const sent = await sendTeachPrompt({
-            isDestination: () => !!state && state.activeId === tty && activeTtyId === tty
-                && gen === switchGen && ws?.readyState === WebSocket.OPEN && !!ptyAttach,
-            deliver: (bytes) => !!ptyAttach?.sendInput(bytes),
+            isDestination: () => isFocusedDestination(view, tty, gen),
+            deliver: (bytes) => !!view.attach?.sendInput(bytes),
             wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
         });
         if (sent === "not-sent") {
@@ -705,8 +807,8 @@ async function main() {
             notice(`Typed in ${terminalName(tty)} but Enter not pressed: the pane tab changed. Press Enter there, or clear its input before retrying`, true);
             return;
         }
-        terminal.scrollToBottom();
-        terminal.focus();
+        view.terminal.scrollToBottom();
+        view.terminal.focus();
     }
 
     teach = mountTeach(teachHost, teachAgent);
@@ -745,7 +847,7 @@ async function main() {
         } else {
             statuses.delete(tty);
         }
-        if (title !== undefined && tty !== activeTtyId) {
+        if (title !== undefined && !liveViews().some((view) => view.tty === tty)) {
             if (title) {
                 titles.set(tty, title);
                 hostTitled.add(tty);
@@ -805,7 +907,7 @@ async function main() {
             return;
         }
         if (!hasTab(s.id)) {
-            state = { tabs: [...state.tabs, ...tabs], activeId: state.activeId };
+            state = { ...state, tabs: [...state.tabs, ...tabs] };
             await saveState(state);
             refreshStrip();
         }
@@ -825,7 +927,7 @@ async function main() {
         const opened = await openSpace(space, runId, chromeTabExists);
         const fresh = opened.tabs.filter((tab) => !hasTab(tab.id));
         if (state && fresh.length > 0) {
-            state = { tabs: [...state.tabs, ...fresh], activeId: state.activeId };
+            state = { ...state, tabs: [...state.tabs, ...fresh] };
             await saveState(state, space.id);
             refreshStrip();
         }
@@ -858,6 +960,7 @@ async function main() {
             onRename: (id, name) => void renameTab(id, name),
         }, statuses);
         launcher.setLaunchEnabled(true);
+        paintSplitButton();
         void refreshStatus();
     };
 
@@ -893,92 +996,101 @@ async function main() {
         }
     }
 
-    const detachSocket = () => {
-        if (ptyAttach) {
+    // Closes the view's socket; the view keeps its generation.
+    const closeSocket = (view: View) => {
+        if (view.attach) {
             try {
-                ptyAttach.dispose();
+                view.attach.dispose();
             } catch {
                 // already disposed
             }
-            ptyAttach = null;
+            view.attach = null;
         }
-        if (ws) {
-            ws.onclose = null;
+        if (view.ws) {
+            view.ws.onclose = null;
             try {
-                ws.close();
+                view.ws.close();
             } catch {
                 // ignore
             }
-            ws = null;
+            view.ws = null;
         }
+        view.tty = "";
     };
 
-    const clearTerminalBuffer = () => {
-        terminal.reset();
+    // Stops a view showing anything. Its pane tab's program keeps running.
+    const detachView = (view: View) => {
+        view.gen++;
+        view.want = "";
+        view.attaching = false;
+        closeSocket(view);
     };
 
-    async function attachActive(gen: number): Promise<boolean> {
-        if (gen !== switchGen || !state) {
+    // Attaches the view to the pane tab id. A pane tab whose session ended
+    // gets a new one, which keeps the pane tab's grants.
+    async function attachView(view: View, gen: number, id: string): Promise<boolean> {
+        if (gen !== view.gen || !state) {
             return false;
         }
 
-        let endpoint = await attachTTY(state.activeId, myWindow);
+        let endpoint = await attachTTY(id, myWindow);
         if (!endpoint) {
-            const deadId = state.activeId;
+            if (gen !== view.gen || !state || !hasTab(id)) {
+                return false;
+            }
+            const deadId = id;
             const kind = tabApp(state, deadId);
-            const size = fitAddon.proposeDimensions();
+            const size = view.fit.proposeDimensions();
             if (!size) {
                 throw new Error("Terminal has no size yet");
             }
             // Same pane tab, new PTY session: it keeps the pane tab's grants.
             const created = await createTTY(optsFromAppId(kind, size, tabCwd(state, deadId)), tabPane(state, deadId), myWindow);
-            if (gen !== switchGen) {
+            if (gen !== view.gen || !state) {
                 await destroyTTY(created.id);
                 return false;
             }
             await ensureWindowAlive(windowId, created.id);
             state = replaceTabId(state, deadId, created.id, created.pane);
+            view.want = created.id;
             statuses.delete(deadId);
             liveAt.delete(deadId);
             await saveState(state);
             refreshStrip();
             void loadFacts(created.id);
-            endpoint = await attachTTY(state.activeId, myWindow);
+            endpoint = await attachTTY(created.id, myWindow);
             if (!endpoint) {
                 throw new Error("Could not attach to terminal session");
             }
         }
 
-        if (gen !== switchGen) {
+        if (gen !== view.gen) {
             return false;
         }
 
-        detachSocket();
-        clearTerminalBuffer();
+        closeSocket(view);
+        view.terminal.reset();
 
-        activeTtyId = endpoint.id;
-        ws = new WebSocket(endpoint.url);
         const attachedId = endpoint.id;
-        const attachGen = gen;
-        ptyAttach = attachPtySocket(terminal, ws, {
-            isCurrent: () => attachGen === switchGen && ws?.readyState === WebSocket.OPEN,
-            onReady: () => reconnect.succeeded(),
+        const ws = new WebSocket(endpoint.url);
+        view.tty = attachedId;
+        view.ws = ws;
+        view.attach = attachPtySocket(view.terminal, ws, {
+            isCurrent: () => gen === view.gen && view.ws === ws && ws.readyState === WebSocket.OPEN,
+            onReady: () => view.reconnect.succeeded(),
             onClose: () => {
-                if (gen !== switchGen || !state) {
+                if (gen !== view.gen || !state || desiredId(view.slot) !== attachedId) {
                     return;
                 }
-                if (!hasTab(attachedId) || state.activeId !== attachedId) {
-                    return;
-                }
-                const retrying = reconnect.schedule(() => {
+                const retrying = view.reconnect.schedule(() => {
                     void (async () => {
-                        if (gen !== switchGen) {
+                        if (gen !== view.gen) {
                             return;
                         }
                         try {
-                            await attachActive(gen);
+                            await attachView(view, gen, attachedId);
                         } catch (err) {
-                            if (gen === switchGen) {
+                            if (gen === view.gen) {
                                 showSetup((err as Error).message);
                             }
                         }
@@ -990,42 +1102,115 @@ async function main() {
             },
         });
 
-        const size = fitAddon.proposeDimensions();
+        const size = view.fit.proposeDimensions();
         if (size) {
-            scheduleResize({ tty: activeTtyId, cols: size.cols, rows: size.rows });
+            view.resize({ tty: attachedId, cols: size.cols, rows: size.rows });
         }
 
-        if (gen !== switchGen) {
+        if (gen !== view.gen) {
             return false;
         }
-        terminal.focus();
+        if (view.slot === focusedSlot()) {
+            view.terminal.focus();
+        }
         return true;
+    }
+
+    // Brings the view in slot in line with state: attached to the pane tab
+    // it should show, or detached and hidden. A view already attached, or
+    // attaching, to that pane tab is left alone.
+    async function showView(slot: Slot, quiet: boolean): Promise<void> {
+        const id = desiredId(slot);
+        const view = id ? viewAt(slot) : views[slot];
+        if (!view) {
+            return;
+        }
+        if (!id) {
+            if (view.want) {
+                detachView(view);
+            }
+            return;
+        }
+        if (view.want === id && (view.attaching || view.ws?.readyState === WebSocket.OPEN)) {
+            if (slot === focusedSlot()) {
+                view.terminal.focus();
+            }
+            return;
+        }
+        const gen = ++view.gen;
+        view.want = id;
+        view.attaching = true;
+        try {
+            await attachView(view, gen, id);
+        } catch (err) {
+            if (gen !== view.gen || (quiet && err instanceof NativeUnavailable)) {
+                return;
+            }
+            console.error("attach failed:", err);
+            showSetup((err as Error).message);
+        } finally {
+            if (gen === view.gen) {
+                view.attaching = false;
+            }
+        }
+    }
+
+    // Shows what state says: one view or two, the focused one marked.
+    function layoutViews() {
+        const split = state?.split;
+        const focused = focusedSlot();
+        for (const slot of [0, 1] as const) {
+            const host = viewHosts[slot];
+            // Before there is a pane tab, the top view is there to be sized.
+            host.hidden = state ? !desiredId(slot) : slot !== 0;
+            host.classList.toggle("at-view--focused", !!split && slot === focused);
+            host.style.flex = split ? `${slot === 0 ? split.ratio : 1 - split.ratio} 1 0` : "";
+        }
+        anchor!.classList.toggle("at-views--split", !!split);
+        divider.hidden = !split;
+        if (split) {
+            divider.setAttribute("aria-valuenow", String(Math.round(split.ratio * 100)));
+        }
+        const title = state ? titles.get(state.activeId) : undefined;
+        if (title) {
+            document.title = `${title}  |  Agent Pane`;
+        }
+    }
+
+    // Lays out the views and attaches each to what it should show.
+    async function showState(quiet = true): Promise<void> {
+        layoutViews();
+        refreshStrip();
+        await Promise.all(([0, 1] as const).map((slot) => showView(slot, quiet)));
+    }
+
+    // A view of the split was clicked or tabbed into: its pane tab is
+    // focused, and typing, Send tab, Teach agent and the lock act on it.
+    async function focusView(slot: Slot) {
+        if (!state?.split) {
+            return;
+        }
+        const next = focusSlot(state, slot);
+        if (next === state) {
+            return;
+        }
+        state = next;
+        layoutViews();
+        refreshStrip();
+        await saveState(state);
     }
 
     async function switchTo(id: string) {
         if (!state || !hasTab(id)) {
             return;
         }
-        if (id === state.activeId && activeTtyId === id && ws?.readyState === WebSocket.OPEN) {
-            terminal.focus();
-            return;
+        const next = selectTab(state, id);
+        if (next !== state) {
+            ++changeGen;
+            state = next;
+            await saveState(state);
         }
-        const gen = ++switchGen;
-        state = { ...state, activeId: id };
-        await saveState(state);
-        refreshStrip();
-        try {
-            await attachActive(gen);
-        } catch (err) {
-            if (gen !== switchGen) {
-                return;
-            }
-            if (err instanceof NativeUnavailable) {
-                return;
-            }
-            console.error("switch failed:", err);
-            showSetup((err as Error).message);
-        }
+        await showState();
     }
 
     async function moveTo(id: string, slot: number) {
@@ -1041,15 +1226,17 @@ async function main() {
         await saveState(state);
     }
 
-    async function newTab(appId?: string, cwd?: string) {
+    // Opens a new pane tab in the focused view, or, with split, beside the
+    // focused pane tab in a new split.
+    async function newTab(appId?: string, cwd?: string, split = false) {
         if (!state) {
             return;
         }
-        const size = fitAddon.proposeDimensions();
+        const size = focusedView()?.fit.proposeDimensions();
         if (!size) {
             return;
         }
-        const gen = ++switchGen;
+        const gen = ++changeGen;
         let created: { id: string; url: string; pane?: string; app: string; cwd?: string };
         try {
             created = await openKind(appId ?? "", size, true, cwd);
@@ -1060,24 +1247,20 @@ async function main() {
             }
             return;
         }
-        if (gen !== switchGen) {
+        if (gen !== changeGen || !state) {
             await destroyTTY(created.id, created.pane);
             return;
         }
-        state = {
+        const added: WindowTabState = {
+            ...state,
             tabs: [...state.tabs, { id: created.id, app: created.app, cwd: created.cwd, pane: created.pane }],
-            activeId: created.id,
         };
+        state = split && !state.split
+            ? splitWith(added, created.id, singleSlot, splitRatio)
+            : selectTab(added, created.id);
         await saveState(state);
-        refreshStrip();
         void loadFacts(created.id);
-        try {
-            await attachActive(gen);
-        } catch (err) {
-            if (gen === switchGen && !(err instanceof NativeUnavailable)) {
-                showSetup((err as Error).message);
-            }
-        }
+        await showState();
     }
 
     async function closeTab(id: string) {
@@ -1087,12 +1270,15 @@ async function main() {
 
         // Closing the pane tab revokes its grants along with its session.
         const pane = tabPane(state, id);
-        if (id !== state.activeId) {
-            await destroyTTY(id, pane);
+        const forget = () => {
             titles.delete(id);
             hostTitled.delete(id);
             statuses.delete(id);
             liveAt.delete(id);
+        };
+        if (!visibleIds(state).includes(id)) {
+            await destroyTTY(id, pane);
+            forget();
             const next = pruneTab(state, id);
             if (!next) {
                 return;
@@ -1103,22 +1289,34 @@ async function main() {
             return;
         }
 
+        // In a split, the view beside it stays as it is, alone.
+        if (state.split) {
+            ++changeGen;
+            singleSlot = splitSlot(state.split, otherInSplit(state.split, id)) ?? 0;
+            const next = pruneTab(state, id);
+            if (next) {
+                state = next;
+                await saveState(state);
+            }
+            await showState();
+            await destroyTTY(id, pane);
+            forget();
+            return;
+        }
+
         const idx = state.tabs.findIndex((tab) => tab.id === id);
         const neighbor = state.tabs[idx + 1] ?? state.tabs[idx - 1];
 
         if (!neighbor) {
-            const size = fitAddon.proposeDimensions();
+            const size = focusedView()?.fit.proposeDimensions();
             if (!size) {
                 await clearWindowState(windowId);
                 showSetup("Terminal has no size yet");
                 return;
             }
-            const gen = ++switchGen;
+            const gen = ++changeGen;
             await destroyTTY(id, pane);
-            titles.delete(id);
-            hostTitled.delete(id);
-            statuses.delete(id);
-            liveAt.delete(id);
+            forget();
             let created: { id: string; url: string; pane?: string };
             try {
                 created = await createTTY({ mode: "shell", cols: size.cols, rows: size.rows }, undefined, myWindow);
@@ -1128,67 +1326,215 @@ async function main() {
                 showSetup((err as Error).message);
                 return;
             }
-            if (gen !== switchGen) {
+            if (gen !== changeGen) {
                 await destroyTTY(created.id, created.pane);
                 return;
             }
             state = { tabs: [{ id: created.id, app: "", pane: created.pane }], activeId: created.id };
             await saveState(state);
-            refreshStrip();
             void loadFacts(created.id);
-            try {
-                await attachActive(gen);
-            } catch (err) {
-                if (gen === switchGen) {
-                    showSetup((err as Error).message);
-                }
-            }
+            await showState(false);
             return;
         }
 
-        const gen = ++switchGen;
-        state = { tabs: state.tabs.filter((tab) => tab.id !== id), activeId: neighbor.id };
+        ++changeGen;
+        state = { ...state, tabs: state.tabs.filter((tab) => tab.id !== id), activeId: neighbor.id };
         await saveState(state);
-        refreshStrip();
         try {
-            await attachActive(gen);
-        } catch (err) {
-            if (gen === switchGen && !(err instanceof NativeUnavailable)) {
-                showSetup((err as Error).message);
-            }
+            await showState();
         } finally {
             // The pane tab is gone from state whatever happened to its
             // neighbour, so its session and grant go too.
             await destroyTTY(id, pane);
-            titles.delete(id);
-            hostTitled.delete(id);
-            statuses.delete(id);
-            liveAt.delete(id);
+            forget();
         }
     }
 
-    terminal.onTitleChange((title) => {
-        if (activeTtyId) {
-            titles.set(activeTtyId, title);
-            hostTitled.delete(activeTtyId);
-            document.title = `${title}  |  Agent Pane`;
-            refreshStrip();
+    // Split horizontally: shows a second pane tab below or above the
+    // focused one; Single view returns to the focused one alone.
+    splitButton.type = "button";
+    splitButton.className = "at-split";
+    splitButton.setAttribute("aria-haspopup", "menu");
+    // Keep focus in the terminal instead of the button.
+    splitButton.addEventListener("mousedown", (e) => e.preventDefault());
+    splitButton.addEventListener("click", () => void onSplitButton());
+    paintSplitButton();
+
+    function paintSplitButton() {
+        const split = !!state?.split;
+        const label = split ? "Single view" : "Split horizontally";
+        splitButton.title = split ? "Single view: keep the focused pane tab, the other keeps running" : "Split horizontally: show two pane tabs, one above the other";
+        splitButton.setAttribute("aria-label", label);
+        splitButton.setAttribute("aria-pressed", String(split));
+        splitButton.disabled = !state;
+        splitButton.innerHTML = split
+            ? `<svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><rect x="1.5" y="1.5" width="11" height="11" rx="1.5" fill="none" stroke="currentColor"/></svg>`
+            : `<svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><rect x="1.5" y="1.5" width="11" height="11" rx="1.5" fill="none" stroke="currentColor"/><path d="M1.5 7h11" stroke="currentColor"/></svg>`;
+    }
+
+    let splitMenu: HTMLElement | null = null;
+    const closeSplitMenu = () => {
+        splitMenu?.remove();
+        splitMenu = null;
+        document.removeEventListener("pointerdown", outsideSplitMenu, true);
+        document.removeEventListener("keydown", splitMenuKey, true);
+    };
+    const outsideSplitMenu = (e: Event) => {
+        if (splitMenu && !splitMenu.contains(e.target as Node) && !splitButton.contains(e.target as Node)) {
+            closeSplitMenu();
         }
+    };
+    const splitMenuKey = (e: KeyboardEvent) => {
+        if (!splitMenu) {
+            return;
+        }
+        const items = Array.from(splitMenu.querySelectorAll<HTMLButtonElement>("button"));
+        if (e.key === "Escape") {
+            e.preventDefault();
+            closeSplitMenu();
+            focusedView()?.terminal.focus();
+        } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            const at = items.indexOf(document.activeElement as HTMLButtonElement);
+            const step = e.key === "ArrowDown" ? 1 : -1;
+            items[(at + step + items.length) % items.length]?.focus();
+        }
+    };
+
+    async function onSplitButton() {
+        if (splitMenu) {
+            closeSplitMenu();
+            return;
+        }
+        if (!state) {
+            return;
+        }
+        if (state.split) {
+            singleSlot = focusedSlot();
+            state = unsplit(state);
+            await saveState(state);
+            await showState();
+            return;
+        }
+        const others = state.tabs.filter((tab) => tab.id !== state!.activeId);
+        // With no other pane tab, the launcher opens one for the split.
+        if (others.length === 0) {
+            await launcher.openMenu(true);
+            return;
+        }
+        splitMenu = document.createElement("div");
+        splitMenu.className = "at-launcher__menu at-split__menu";
+        splitMenu.setAttribute("role", "menu");
+        splitMenu.setAttribute("aria-label", "Show beside this pane tab");
+        const item = (text: string, onPick: () => void) => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "at-launcher__item";
+            button.setAttribute("role", "menuitem");
+            const label = document.createElement("span");
+            label.className = "at-launcher__item-label";
+            label.textContent = text;
+            button.appendChild(label);
+            button.addEventListener("click", () => {
+                closeSplitMenu();
+                onPick();
+            });
+            splitMenu!.appendChild(button);
+        };
+        for (const tab of others) {
+            item(terminalName(tab.id), () => void splitBeside(tab.id));
+        }
+        item("New pane tab…", () => void launcher.openMenu(true));
+        document.body.appendChild(splitMenu);
+        const box = splitButton.getBoundingClientRect();
+        splitMenu.style.right = `${Math.max(8, window.innerWidth - box.right)}px`;
+        splitMenu.style.top = `${box.bottom + 4}px`;
+        document.addEventListener("pointerdown", outsideSplitMenu, true);
+        document.addEventListener("keydown", splitMenuKey, true);
+        (splitMenu.firstElementChild as HTMLElement | null)?.focus();
+    }
+
+    async function splitBeside(other: string) {
+        if (!state || state.split) {
+            return;
+        }
+        const next = splitWith(state, other, singleSlot, splitRatio);
+        if (next === state) {
+            return;
+        }
+        ++changeGen;
+        state = next;
+        await saveState(state);
+        await showState();
+    }
+
+    // The divider: drag it, or focus it and use the arrow keys.
+    function setRatio(ratio: number) {
+        if (!state?.split) {
+            return;
+        }
+        splitRatio = clampRatio(ratio);
+        state = { ...state, split: { ...state.split, ratio: splitRatio } };
+        layoutViews();
+    }
+    // Only the panel's own record holds the divider's place.
+    const saveRatio = () => {
+        if (state) {
+            void saveWindowState(windowId, state);
+        }
+    };
+    divider.addEventListener("pointerdown", (e) => {
+        if (!state?.split || e.button !== 0) {
+            return;
+        }
+        e.preventDefault();
+        divider.setPointerCapture(e.pointerId);
+        divider.classList.add("at-split__divider--dragging");
+        const box = anchor.getBoundingClientRect();
+        const move = (ev: PointerEvent) => setRatio((ev.clientY - box.top) / box.height);
+        const up = () => {
+            divider.removeEventListener("pointermove", move);
+            divider.removeEventListener("pointerup", up);
+            divider.removeEventListener("pointercancel", up);
+            divider.classList.remove("at-split__divider--dragging");
+            saveRatio();
+        };
+        divider.addEventListener("pointermove", move);
+        divider.addEventListener("pointerup", up);
+        divider.addEventListener("pointercancel", up);
+    });
+    divider.addEventListener("keydown", (e) => {
+        if (!state?.split) {
+            return;
+        }
+        const next = ratioForKey(state.split.ratio, e.key);
+        if (next === null) {
+            return;
+        }
+        e.preventDefault();
+        setRatio(next);
+        saveRatio();
     });
 
     globalThis.onbeforeunload = () => {
-        detachSocket();
+        for (const view of liveViews()) {
+            closeSocket(view);
+        }
     };
 
     globalThis.onfocus = () => {
-        // Don't steal focus from the agent menu or Settings.
-        if (document.querySelector(".at-launcher__menu, .at-settings__menu")) {
+        // Don't steal focus from the agent menu, Settings or the divider.
+        if (document.querySelector(".at-launcher__menu, .at-settings__menu") || document.activeElement === divider) {
             return;
         }
-        terminal.focus();
+        focusedView()?.terminal.focus();
     };
 
-    darkScheme.addEventListener("change", (event) => void applyTheme(terminal, event.matches ? "dark" : "light"));
+    darkScheme.addEventListener("change", (event) => {
+        for (const view of liveViews()) {
+            void applyTheme(view.terminal, event.matches ? "dark" : "light");
+        }
+    });
 
     let createStarted = false;
     async function createInitial(size: TtyDimensions) {
@@ -1196,36 +1542,51 @@ async function main() {
             return;
         }
         createStarted = true;
-        const gen = ++switchGen;
+        const gen = ++changeGen;
         try {
             const created = await createTTY({ mode: "shell", cols: size.cols, rows: size.rows }, undefined, myWindow);
             await ensureWindowAlive(windowId, created.id);
-            if (gen !== switchGen) {
+            if (gen !== changeGen) {
                 await destroyTTY(created.id, created.pane);
                 return;
             }
             state = { tabs: [{ id: created.id, app: "", pane: created.pane }], activeId: created.id };
             await saveState(state);
-            refreshStrip();
             void loadFacts(created.id);
-            await attachActive(gen);
+            await showState();
         } catch (err) {
-            if (gen === switchGen && !(err instanceof NativeUnavailable)) {
+            if (gen === changeGen && !(err instanceof NativeUnavailable)) {
                 showSetup((err as Error).message);
             }
         }
     }
 
-    watchTerminalBox(anchor, terminal, fitAddon, () => {
-        if (state) {
-            return;
+    layoutViews();
+    for (const slot of [0, 1] as const) {
+        new ResizeObserver(() => {
+            const view = views[slot];
+            if (!view || viewHosts[slot].hidden) {
+                return;
+            }
+            view.fit.fit();
+            if (view.terminal.rows > 0) {
+                view.terminal.refresh(0, view.terminal.rows - 1);
+            }
+            if (slot !== 0 || state) {
+                return;
+            }
+            const size = view.fit.proposeDimensions();
+            if (size) {
+                void createInitial(size);
+            }
+        }).observe(viewHosts[slot]);
+    }
+    if (!state) {
+        const size = topView.fit.proposeDimensions();
+        if (size) {
+            void createInitial(size);
         }
-        const size = fitAddon.proposeDimensions();
-        if (!size) {
-            return;
-        }
-        void createInitial(size);
-    });
+    }
 
     if (!state) {
         // Nothing to show here yet; the Running pane tabs list still is.
@@ -1234,12 +1595,7 @@ async function main() {
     if (state) {
         refreshStrip();
         void loadFacts(undefined, listedAtStart);
-        const gen = ++switchGen;
-        try {
-            await attachActive(gen);
-        } catch (err) {
-            showSetup((err as Error).message);
-        }
+        await showState(false);
     }
 }
 
@@ -1248,7 +1604,7 @@ async function runSingleTerminal(
     xtermConfig: Record<string, unknown>,
 ) {
     let activeTtyId = "";
-    const scheduleResize = createResizeSender();
+    const scheduleResize = createResizeSender(sendResize);
     const terminal = new Terminal(xtermConfig);
     useBlockCursor(terminal);
     bindKeySequences(terminal);

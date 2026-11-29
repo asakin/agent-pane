@@ -125,13 +125,13 @@ export async function openSpace(
  * with the one its space showed last active when the panel had none. Null
  * when there are none.
  */
-export async function restoreAtStart<T extends SpaceTab>(
-    state: { tabs: T[]; activeId: string } | null,
+export async function restoreAtStart<T extends SpaceTab, S extends { tabs: T[]; activeId: string }>(
+    state: S | null,
     listed: ListedTTY[],
     window: string,
     runId: string,
     tabExists: (chromeTabId: number) => Promise<boolean>,
-): Promise<{ tabs: (T | SpaceTab)[]; activeId: string } | null> {
+): Promise<Omit<S, "tabs"> & { tabs: (T | SpaceTab)[]; activeId: string } | null> {
     const held = new Set(state?.tabs.map((tab) => tab.id) ?? []);
     const ordered = byPosition(splitRunning(listed, window, held, new Set()).restore);
     const [first] = ordered;
@@ -140,7 +140,7 @@ export async function restoreAtStart<T extends SpaceTab>(
     }
     const active = ordered.find((s) => listedSpace(s)?.active === true) ?? first;
     const tabs = [...(state?.tabs ?? []), ...(await listedTabs(ordered, runId, tabExists))];
-    return { tabs, activeId: state?.activeId ?? active.id };
+    return { ...(state ?? {}) as S, tabs, activeId: state?.activeId ?? active.id };
 }
 
 /**
