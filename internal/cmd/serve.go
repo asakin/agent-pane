@@ -1121,7 +1121,7 @@ func NewMessagingHost(logger *slog.Logger, sessions *SessionManager, version str
 			return nil, fmt.Errorf("failed to unmarshal xterm config params: %w", err)
 		}
 
-		themeBytes, err := themeFs.ReadFile(filepath.Join("themes", terminalThemeName(params.Variant)+".json"))
+		themeBytes, err := themeFs.ReadFile("themes/" + terminalThemeName(params.Variant) + ".json")
 		if err != nil {
 			return nil, fmt.Errorf("failed to read theme file: %w", err)
 		}
@@ -1277,10 +1277,15 @@ func folderPick(stdout []byte, runErr error) (string, error) {
 // terminalThemeName is the theme for the browser's color scheme: themeDark
 // when set and the variant is dark, else theme.
 func terminalThemeName(variant string) string {
-	if darkTheme := cfg().String("themeDark"); variant == "dark" && darkTheme != "" {
-		return darkTheme
+	names, _ := listThemeNames()
+	config := cfg()
+	if dark := config.String("themeDark"); variant == "dark" && dark != legacyThemeDark && slices.Contains(names, dark) {
+		return dark
 	}
-	return cfg().String("theme")
+	if base := config.String("theme"); slices.Contains(names, base) {
+		return base
+	}
+	return "Tomorrow Night"
 }
 
 func listThemeNames() ([]string, error) {

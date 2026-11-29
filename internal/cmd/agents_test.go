@@ -205,23 +205,30 @@ func TestTerminalThemeFollowsSavedTheme(t *testing.T) {
 	t.Cleanup(func() { configDir = old })
 	t.Cleanup(unwatchConfig)
 
-	if err := writeConfigMap(map[string]any{"theme": "Dracula"}); err != nil {
+	if err := writeConfigMap(map[string]any{"theme": "Catppuccin Mocha"}); err != nil {
 		t.Fatal(err)
 	}
 	for _, variant := range []string{"dark", "light"} {
-		if got := terminalThemeName(variant); got != "Dracula" {
-			t.Fatalf("%s theme = %q, want Dracula", variant, got)
+		if got := terminalThemeName(variant); got != "Catppuccin Mocha" {
+			t.Fatalf("%s theme = %q, want Catppuccin Mocha", variant, got)
 		}
 	}
-	if err := writeConfigMap(map[string]any{"themeDark": "nord"}); err != nil {
+	if err := writeConfigMap(map[string]any{"themeDark": "Catppuccin Latte"}); err != nil {
 		t.Fatal(err)
 	}
-	if got := terminalThemeName("dark"); got != "nord" {
-		t.Fatalf("dark theme with themeDark = %q, want nord", got)
+	if got := terminalThemeName("dark"); got != "Catppuccin Latte" {
+		t.Fatalf("dark theme with themeDark = %q, want Catppuccin Latte", got)
 	}
-	if got := terminalThemeName("light"); got != "Dracula" {
-		t.Fatalf("light theme with themeDark = %q, want Dracula", got)
+	if got := terminalThemeName("light"); got != "Catppuccin Mocha" {
+		t.Fatalf("light theme with themeDark = %q, want Catppuccin Mocha", got)
 	}
+	if err := writeConfigMap(map[string]any{"theme": "retired", "themeDark": "also retired"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := terminalThemeName("dark"); got != "Tomorrow Night" {
+		t.Fatalf("removed theme fallback = %q", got)
+	}
+
 }
 
 // A themeDark earlier versions wrote by default gives way to the theme
@@ -235,24 +242,24 @@ func TestSavedThemeReplacesGeneratedThemeDark(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(configDir, "config.json"), []byte(`{"theme": "Tomorrow Night", "themeDark": "Tomorrow Night"}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := writeConfigMap(map[string]any{"theme": "Dracula"}); err != nil {
+	if err := writeConfigMap(map[string]any{"theme": "Catppuccin Mocha"}); err != nil {
 		t.Fatal(err)
 	}
-	if got := terminalThemeName("dark"); got != "Dracula" {
-		t.Fatalf("dark theme after save = %q, want Dracula", got)
+	if got := terminalThemeName("dark"); got != "Catppuccin Mocha" {
+		t.Fatalf("dark theme after save = %q, want Catppuccin Mocha", got)
 	}
 	if saved, err := readConfigMap(); err != nil || saved["themeDark"] != nil {
 		t.Fatalf("themeDark kept: %v %v", saved["themeDark"], err)
 	}
 
-	if err := writeConfigMap(map[string]any{"themeDark": "nord"}); err != nil {
+	if err := writeConfigMap(map[string]any{"themeDark": "Catppuccin Latte"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := writeConfigMap(map[string]any{"theme": "GruvboxDark"}); err != nil {
 		t.Fatal(err)
 	}
-	if got := terminalThemeName("dark"); got != "nord" {
-		t.Fatalf("hand-set themeDark = %q, want nord", got)
+	if got := terminalThemeName("dark"); got != "Catppuccin Latte" {
+		t.Fatalf("hand-set themeDark = %q, want Catppuccin Latte", got)
 	}
 }
 

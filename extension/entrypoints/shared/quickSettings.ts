@@ -15,11 +15,11 @@ export type QuickSettingsView = {
 
 export function quickSettingsView(result: { config: Record<string, unknown>; themes?: string[] }): QuickSettingsView {
     const { config } = result;
-    const theme = typeof config.theme === "string" && config.theme ? config.theme : THEME_DEFAULT;
+    const theme = typeof config.theme === "string" && result.themes?.includes(config.theme) ? config.theme : THEME_DEFAULT;
     return {
         theme,
         themes: themeOptions(result.themes ?? [], theme),
-        darkTheme: darkThemeSetting(config),
+        darkTheme: result.themes?.includes(darkThemeSetting(config)) ? darkThemeSetting(config) : "",
         alphabetical: config.agentMenuAlphabetical === true,
     };
 }

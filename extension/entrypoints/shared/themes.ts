@@ -10,12 +10,13 @@ export const THEME_DEFAULT = "Tomorrow Night";
 export const THEME_CHOICES: readonly ThemeChoice[] = [
     { value: THEME_DEFAULT, label: "Tomorrow Night" },
     { value: "Dracula", label: "Dracula" },
-    { value: "Builtin Solarized Dark", label: "Solarized Dark" },
-    { value: "nord", label: "Nord" },
     { value: "GruvboxDark", label: "Gruvbox Dark" },
-    { value: "GitHub-Light-Default", label: "GitHub Light" },
-    { value: "Builtin Solarized Light", label: "Solarized Light" },
+    { value: "Catppuccin Frappe", label: "Catppuccin Frappé" },
+    { value: "Catppuccin Macchiato", label: "Catppuccin Macchiato" },
+    { value: "Catppuccin Mocha", label: "Catppuccin Mocha" },
+    { value: "Tomorrow", label: "Tomorrow (light)" },
     { value: "GruvboxLight", label: "Gruvbox Light" },
+    { value: "Catppuccin Latte", label: "Catppuccin Latte" },
 ];
 
 /**
@@ -42,14 +43,10 @@ function themeLabel(value: string): string {
 }
 
 /**
- * Every theme the host has, for Options, A to Z by label, with the current
- * theme kept when the host lacks it, so saving keeps it.
+ * Every theme the host has, for Options, A to Z by label, with labels shared by both pickers.
  */
-export function allThemeOptions(available: readonly string[], current: unknown): ThemeChoice[] {
+export function allThemeOptions(available: readonly string[]): ThemeChoice[] {
     const values = new Set(available);
-    if (typeof current === "string" && current) {
-        values.add(current);
-    }
     if (values.size === 0) {
         values.add(THEME_DEFAULT);
     }
