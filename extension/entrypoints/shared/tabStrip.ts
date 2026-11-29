@@ -1,5 +1,6 @@
 import type { WindowTabState } from "./windowTabs.ts";
 import { type PaneStatus, statusMark } from "./paneStatus.ts";
+import { visibleIds } from "./splitView.ts";
 
 export type TabStripHandlers = {
     onSelect: (id: string) => void;
@@ -27,7 +28,7 @@ export function moveTab(state: WindowTabState, id: string, slot: number): Window
     }
     const tabs = state.tabs.slice();
     tabs.splice(to, 0, ...tabs.splice(from, 1));
-    return { tabs, activeId: state.activeId };
+    return { ...state, tabs };
 }
 
 /** The slot a drop at x lands in, given each tab's left edge and width in order. */
@@ -117,6 +118,7 @@ export function renderTabList(
         }
     }
 
+    const shown = new Set(visibleIds(state));
     let previous: Element | null = null;
     for (const entry of state.tabs) {
         const id = entry.id;
@@ -126,9 +128,11 @@ export function renderTabList(
         const status = statuses.get(id);
         const mark = statusMark(status);
         // A pane tab out of sight that waits on the person draws attention.
+        // In a split, the one beside the focused pane tab is in sight too.
         const className = "at-tabs__tab"
             + (id === state.activeId ? " at-tabs__tab--active" : "")
-            + (status?.state === "blocked" && id !== state.activeId ? " at-tabs__tab--attention" : "");
+            + (id !== state.activeId && shown.has(id) ? " at-tabs__tab--shown" : "")
+            + (status?.state === "blocked" && !shown.has(id) ? " at-tabs__tab--attention" : "");
         if (tab.className !== className) {
             tab.className = className;
         }
@@ -150,16 +154,16 @@ export function renderTabList(
             }
         }
         // A name the person set wins over the terminal's title.
-        const shown = entry.name || titles.get(id);
-        const named = shown || id;
+        const label = entry.name || titles.get(id);
+        const named = label || id;
         const title = mark ? `${named}: ${mark.text}` : named;
         if (tab.title !== title) {
             tab.title = title;
         }
-        const label = tab.querySelector(".at-tabs__label");
-        const text = shortTabLabel(id, shown);
-        if (label && label.textContent !== text) {
-            label.textContent = text;
+        const labelEl = tab.querySelector(".at-tabs__label");
+        const text = shortTabLabel(id, label);
+        if (labelEl && labelEl.textContent !== text) {
+            labelEl.textContent = text;
         }
         tab.dataset.name = entry.name ?? "";
 
@@ -276,13 +280,14 @@ export function cleanTabName(name: string): string {
  * Gives a pane tab the name a person typed. An empty name returns it to its
  * terminal's title.
  */
-export function setTabName<T extends { id: string; name?: string }>(
-    state: { tabs: T[]; activeId: string },
+export function setTabName<T extends { id: string; name?: string }, S extends { tabs: T[]; activeId: string }>(
+    state: S,
     id: string,
     name: string,
-): { tabs: T[]; activeId: string } {
+): S {
     const clean = cleanTabName(name);
     return {
+        ...state,
         tabs: state.tabs.map((tab) => {
             if (tab.id !== id) {
                 return tab;
@@ -290,7 +295,6 @@ export function setTabName<T extends { id: string; name?: string }>(
             const { name: _old, ...rest } = tab;
             return (clean ? { ...rest, name: clean } : rest) as T;
         }),
-        activeId: state.activeId,
     };
 }
 
