@@ -1093,9 +1093,16 @@ async function main() {
                             if (gen === view.gen) {
                                 showSetup((err as Error).message);
                             }
+                        } finally {
+                            if (gen === view.gen) {
+                                view.attaching = false;
+                            }
                         }
                     })();
                 });
+                // Until the retry has run, the view counts as attaching, so
+                // a change to the other view leaves it to the retry.
+                view.attaching = retrying;
                 if (!retrying) {
                     showSetup(RECONNECT_GAVE_UP);
                 }
@@ -1117,8 +1124,8 @@ async function main() {
     }
 
     // Brings the view in slot in line with state: attached to the pane tab
-    // it should show, or detached and hidden. A view already attached, or
-    // attaching, to that pane tab is left alone.
+    // it should show, or detached and hidden. A view already attached,
+    // connecting or waiting to reconnect to that pane tab is left alone.
     async function showView(slot: Slot, quiet: boolean): Promise<void> {
         const id = desiredId(slot);
         const view = id ? viewAt(slot) : views[slot];
@@ -1131,7 +1138,8 @@ async function main() {
             }
             return;
         }
-        if (view.want === id && (view.attaching || view.ws?.readyState === WebSocket.OPEN)) {
+        const connected = !!view.ws && (view.ws.readyState === WebSocket.CONNECTING || view.ws.readyState === WebSocket.OPEN);
+        if (view.want === id && (view.attaching || connected)) {
             if (slot === focusedSlot()) {
                 view.terminal.focus();
             }
