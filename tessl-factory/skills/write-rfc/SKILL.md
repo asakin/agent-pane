@@ -79,7 +79,7 @@ one point, with the claim before its explanation. Let the guide-level section
 read in user or contributor terms and the reference-level section carry the
 technical detail; link between them instead of repeating whole passages.
 
-Use the [README glossary](../../../README.md#terminology) consistently.
+Use the [glossary](../../../CONTRIBUTING.md#terminology) consistently.
 Name headings for their contents. Write in plain, factual language, with
 concrete subjects and verbs. Distinguish current behavior, proposed behavior
 and unresolved choices in the wording. Avoid slogans, sales language and
