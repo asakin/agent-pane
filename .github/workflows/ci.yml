@@ -37,10 +37,10 @@ jobs:
             exit 0
           fi
           # Documentation: Markdown outside scripts/ and skills/ (those ship
-          # in the release), and rfcs/, docs/, media/ and LICENSE. Factory
+          # in the release), and docs/, media/ and LICENSE. Factory
           # configuration: tessl.json, verifiers/, tessl-factory/ and .tessl/,
           # which only Tessl reads.
-          code=$(git diff --name-only "$BASE...$HEAD" | grep -v -E '^(rfcs/|docs/|media/|LICENSE$)' | grep -v -E '^([^/]+|\.github/[^/]+)\.md$' | grep -v -E '^(tessl\.json$|verifiers/|tessl-factory/|\.tessl/)' || true)
+          code=$(git diff --name-only "$BASE...$HEAD" | grep -v -E '^(docs/|media/|LICENSE$)' | grep -v -E '^([^/]+|\.github/[^/]+)\.md$' | grep -v -E '^(tessl\.json$|verifiers/|tessl-factory/|\.tessl/)' || true)
           if [ -n "$code" ]; then echo "code=true"; else echo "code=false"; fi >>"$GITHUB_OUTPUT"
 
   extension:
@@ -113,7 +113,7 @@ jobs:
       - run: go vet ./...
       - run: go test -race ./...
 
-  # Windows support is in progress (rfcs/0002-windows-support.md); unix-only tests carry build tags.
+  # Windows (docs/rfcs/0002-windows-support.md): unix-only tests carry build tags.
   go-windows:
     needs: changes
     if: needs.changes.outputs.code == 'true'

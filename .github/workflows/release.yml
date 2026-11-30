@@ -158,7 +158,7 @@ jobs:
           if (-not $version.Contains($env:GITHUB_REF_NAME.TrimStart('v'))) { throw "agent-pane --version printed $version" }
           $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
           if (-not ($userPath -split ';' -contains "$env:LOCALAPPDATA\agent-pane\bin")) { throw "the user Path does not name $env:LOCALAPPDATA\agent-pane\bin: $userPath" }
-      # Only once the binary is signed (rfcs/0002-windows-support.md leaves
+      # Only once the binary is signed (docs/rfcs/0002-windows-support.md leaves
       # Authenticode signing open): a signature that is there must be valid.
       - name: Check the binary's signature, if it has one
         run: |

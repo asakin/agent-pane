@@ -26,7 +26,7 @@ builds:
     goarch:
       - amd64
       - arm64
-  # The platform install.ps1 installs (rfcs/0002-windows-support.md).
+  # The platform install.ps1 installs (docs/rfcs/0002-windows-support.md).
   - id: windows
     binary: agent-pane
     env:

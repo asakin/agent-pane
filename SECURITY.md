@@ -8,4 +8,4 @@ Use [GitHub's private vulnerability reporting](https://github.com/asakin/agent-p
 
 Include the affected version or commit, operating system and browser versions, reproduction steps, the expected security boundary, and the impact. A minimal proof of concept with synthetic data is helpful.
 
-Security fixes target the current `main` branch and future releases. Historical Agent Terminal releases are preserved for provenance and are not maintained by this project. There is no separate support commitment for older versions or guaranteed response time.
+Security fixes target the current `main` branch and future releases. There is no separate support commitment for older versions or guaranteed response time.
