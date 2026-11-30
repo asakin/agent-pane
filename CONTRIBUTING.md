@@ -2,7 +2,7 @@
 
 Bug reports, documentation improvements, and focused pull requests are welcome. For larger changes, open an issue first so we can agree on the intended behavior and scope. Open contributions in this repository.
 
-Substantial product or architecture proposals may also start as an RFC following [`docs/rfcs/`](docs/rfcs). RFCs are useful for changes to core architecture, protocols, trust boundaries, installer/distribution behavior, or product concepts that other work will build on. They are not required for ordinary issues or pull requests.
+Substantial product or architecture proposals may also start as an RFC following [`docs/rfcs/`](docs/rfcs/README.md). RFCs are useful for changes to core architecture, protocols, trust boundaries, installer/distribution behavior, or product concepts that other work will build on. They are not required for ordinary issues or pull requests.
 
 Use [GitHub Issues](https://github.com/asakin/agent-pane/issues) for bugs and feature proposals. Include your OS, Chrome version, Agent Pane version or commit, steps to reproduce, and what you expected. Remove credentials, private page content, and terminal secrets from logs. Report security problems privately as described in [SECURITY.md](SECURITY.md).
 
