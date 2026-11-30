@@ -270,7 +270,7 @@ Cost of doing nothing: pane tabs keep dying with Chrome and upgrades, and agent 
 - **Linux without systemd user services.** Fall back to Built-in, or run the core unsupervised?
 - **History defaults.** Core mode drops today's 2 MiB ring and xterm's 1000-row default. Which defaults replace them: the core's `history_mb` as is or a larger value, and the side panel's xterm `scrollback` (a row count large enough to hold that history), weighed against side panel memory per pane tab?
 - **Status protocol stability.** OSC 7501 is defined in herdr-core's code, not a published spec. Agent Pane should only depend on it through `agent-pane status` and the core's events until it is documented.
-- **The integration notes the issue references** (`docs/architecture/durable-backend.md`) were not in the repository when this RFC was written. This draft is based on the issue text, this repository's code, and herdr-core's public repository and docs at version 0.1.19. Review should reconcile it with those notes.
+- **The integration notes the issue references** were not in the repository when this RFC was written. This draft is based on the issue text, this repository's code, and herdr-core's public repository and docs at version 0.1.19. Review should reconcile it with those notes.
 
 ## Future possibilities
 

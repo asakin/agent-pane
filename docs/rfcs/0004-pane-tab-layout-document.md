@@ -25,7 +25,7 @@ Three things follow from that split.
 
 **No other client can see the arrangement.** The core holds a flat set of terminals. A client that lists them, such as a Herdr app that has Agent Pane's core added as a machine or a tool that shows agents across several cores, can group by the window label but has no order, no tab names and no notion of a space. It has to invent one.
 
-**The shortcut is to borrow another app's labels.** Putting the Herdr app's `herdr.space` and `herdr.tab` labels on pane tabs makes a Herdr app place them, and that was tried in former pull request 88. Those labels are an instruction to a Herdr app, not a description of Agent Pane's layout: the pane tabs appear as a space Herdr made, named Herdr's way, and Herdr writes its own layout document into Agent Pane's core. [docs/architecture/durable-backend.md](../architecture/durable-backend.md) already says not to use them unless intentionally interoperating with the Herdr app.
+**The shortcut is to borrow another app's labels.** Putting the Herdr app's `herdr.space` and `herdr.tab` labels on pane tabs makes a Herdr app place them, and that was tried in former pull request 88. Those labels are an instruction to a Herdr app, not a description of Agent Pane's layout: the pane tabs appear as a space Herdr made, named Herdr's way, and Herdr writes its own layout document into Agent Pane's core.
 
 ## Guide-level explanation
 
