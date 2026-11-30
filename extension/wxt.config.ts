@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'wxt';
 
 function manifestVersion(): string {
@@ -23,6 +24,14 @@ function manifestVersion(): string {
 // See https://wxt.dev/api/config.html
 export default defineConfig({
     outDir: "dist",
+    hooks: {
+        "build:publicAssets": (_wxt, files) => {
+            files.push({
+                absoluteSrc: fileURLToPath(new URL("../LICENSE", import.meta.url)),
+                relativeDest: "LICENSE.txt",
+            });
+        },
+    },
     zip: {
         artifactTemplate: "{{name}}-{{version}}-{{browser}}.zip",
     },

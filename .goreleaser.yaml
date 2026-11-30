@@ -10,6 +10,8 @@ before:
     - sh -c 'go run . completion "fish" >./completions/agent-pane.fish'
     # The pinned herdr-core build for each archive (scripts/herdr-core.lock).
     - sh -c 'for p in darwin_amd64 darwin_arm64 linux_amd64 linux_arm64 windows_amd64; do sh scripts/fetch-herdr-core.sh "$p" ".release/herdr-core/$p" || exit 1; done'
+    # The license notices of the Go modules compiled into agent-pane.
+    - sh scripts/go-licenses.sh .release/licenses/go-modules.txt
 changelog:
   disable: true
 builds:
@@ -62,6 +64,9 @@ archives:
       - README.md
       - THIRD_PARTY_NOTICES.md
       - LICENSE
+      - src: .release/licenses/go-modules.txt
+        dst: licenses
+        strip_parent: true
       - completions/*
       - src: extension/dist/chrome-mv3/*
         dst: extensions/chrome
@@ -100,6 +105,9 @@ archives:
       - README.md
       - THIRD_PARTY_NOTICES.md
       - LICENSE
+      - src: .release/licenses/go-modules.txt
+        dst: licenses
+        strip_parent: true
       - src: extension/dist/chrome-mv3/*
         dst: extensions/chrome
       - agents
