@@ -8,7 +8,7 @@ import { build } from "wxt";
 import { isOwnExtensionPage } from "../entrypoints/shared/sender.ts";
 
 const extensionRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
-const ID = "eakooboihfgnikdhdldcmoiafgioeglm";
+const ID = "blchfmdecjffchmnnenmmdnefkplkmom";
 const ORIGIN = `chrome-extension://${ID}/`;
 
 test("the extension's own pages are answered", () => {

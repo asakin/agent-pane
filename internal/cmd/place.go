@@ -164,8 +164,7 @@ func (p *placer) finish() error {
 		return fmt.Errorf("%s --version: %v", p.l.binary, err)
 	}
 	fmt.Fprintf(p.out, "agent-pane: installed %s\n", strings.TrimSpace(version))
-	fmt.Fprintf(p.out, "agent-pane: in Chrome or Edge, load the extension once with Load unpacked from %s (chrome://extensions, Developer mode); after an update, click its reload button\n",
-		filepath.Join(p.l.dataDir, "extensions", "chrome"))
+	fmt.Fprintln(p.out, "agent-pane: in Chrome or Edge, add Agent Pane from the Chrome Web Store: https://chromewebstore.google.com/detail/agent-pane/blchfmdecjffchmnnenmmdnefkplkmom")
 	return nil
 }
 

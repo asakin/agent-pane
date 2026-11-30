@@ -6,7 +6,7 @@ Agent Pane is two parts: the Chrome extension and the `agent-pane` program it ta
 curl -fsSL https://github.com/asakin/agent-pane/releases/latest/download/install.sh | sh
 ```
 
-Then add [Agent Pane from the Chrome Web Store](https://chromewebstore.google.com/search/Agent%20Pane) and open the side panel from its icon in the toolbar.
+Then add [Agent Pane from the Chrome Web Store](https://chromewebstore.google.com/detail/agent-pane/blchfmdecjffchmnnenmmdnefkplkmom) and open the side panel from its icon in the toolbar.
 
 The installer is published with each release and installs that release only: it downloads the release's archive for this machine, checks it against the release's `checksums.txt`, and runs the archive's `place.sh`. That script puts the program in `~/.local/bin`, adds `~/.local/bin` to `PATH`, writes the native-messaging manifest for each Chromium browser it finds, installs the [agent skill](usage.md#agent-skill), and on macOS starts the LaunchAgent that launches shells independently of Chrome. It also places a bundled, pinned copy of [herdr-core](https://github.com/herdrdev/herdr-core) at `~/.local/share/agent-pane/libexec/hc`, with its license and notices in `~/.local/share/agent-pane/licenses/herdr-core/`. It is never put on `PATH` or at `~/.local/bin/hc`, so a Herdr install of your own is not touched. Pane tabs run in it on the Durable terminal backend, the default; Built-in, chosen under **Terminal backend** in Options, does not use it. It keeps a copy of the release in `~/.local/share/agent-pane/release` and ends by running `agent-pane doctor`. Nothing comes from the repository's `main` branch.
 

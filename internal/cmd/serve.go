@@ -94,10 +94,9 @@ type Session struct {
 	detached bool
 }
 
-// extensionOrigins are the only origins that may open a PTY WebSocket. Add the
-// Chrome Web Store build's origin here once it has an id.
+// extensionOrigins are the only origins that may open a PTY WebSocket.
 var extensionOrigins = []string{
-	"chrome-extension://eakooboihfgnikdhdldcmoiafgioeglm", // unpacked dev build (manifest key)
+	"chrome-extension://blchfmdecjffchmnnenmmdnefkplkmom", // the manifest key gives store and unpacked builds this ID
 }
 
 // attachToken lets one WebSocket attach to one tty, once. It stays valid until

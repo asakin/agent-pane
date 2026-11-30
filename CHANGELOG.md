@@ -13,6 +13,6 @@ Notable changes to Agent Pane, newest first. The format follows [Keep a Changelo
 - Agent status marks in the tab strip, reported with `agent-pane status`, and helper agents started and directed with `agent-pane run`, `send`, `wait`, `read` and `ls`.
 - The Agent Pane skill, offered to agents started in a pane tab, printed by `agent-pane --skill`, and taught on demand with **Teach agent**.
 - `agent-pane setup browser` and the **Browser control** section in Options, which report what a browser-control tool such as Playwriter needs.
-- Installers for macOS, Linux and Windows x86_64 (Windows without page reads), signed and notarized macOS binaries, and `agent-pane doctor` to check and repair an install.
+- The extension in the Chrome Web Store. Installers for the program on macOS, Linux and Windows x86_64 (Windows without page reads), signed and notarized macOS binaries, and `agent-pane doctor` to check and repair an install.
 
 [0.5.0]: https://github.com/asakin/agent-pane/releases/tag/v0.5.0

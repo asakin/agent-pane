@@ -50,7 +50,7 @@ On Windows, in PowerShell:
 irm https://github.com/asakin/agent-pane/releases/latest/download/install.ps1 | iex
 ```
 
-Then add [Agent Pane from the Chrome Web Store](https://chromewebstore.google.com/search/Agent%20Pane) and click its icon in the toolbar to open the side panel.
+Then add [Agent Pane from the Chrome Web Store](https://chromewebstore.google.com/detail/agent-pane/blchfmdecjffchmnnenmmdnefkplkmom) and click its icon in the toolbar to open the side panel.
 
 Chrome keeps the extension up to date. To update the program, run the install command again; the side panel shows that command when the program is older than the extension. [Install and update](docs/install.md) has the details.
 

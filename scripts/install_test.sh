@@ -142,7 +142,7 @@ data="$home/.local/share/agent-pane"
 manifest="$chrome_hosts/com.agentpane.native.json"
 host="$data/native_messaging_host"
 [ -s "$manifest" ]
-grep -F 'chrome-extension://eakooboihfgnikdhdldcmoiafgioeglm/' "$manifest" >/dev/null
+grep -F 'chrome-extension://blchfmdecjffchmnnenmmdnefkplkmom/' "$manifest" >/dev/null
 grep -F "$host" "$manifest" >/dev/null
 if grep -F 'allowed_extensions' "$manifest" >/dev/null; then
 	echo "manifest names a non-Chromium extension" >&2

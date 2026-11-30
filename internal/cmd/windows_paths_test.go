@@ -41,7 +41,7 @@ func TestWindowsDefaultShell(t *testing.T) {
 }
 
 func TestHostArgs(t *testing.T) {
-	chrome := []string{"chrome-extension://eakooboihfgnikdhdldcmoiafgioeglm/", "--parent-window=0"}
+	chrome := []string{"chrome-extension://blchfmdecjffchmnnenmmdnefkplkmom/", "--parent-window=0"}
 	if got := HostArgs(chrome); !slices.Equal(got, []string{"serve"}) {
 		t.Fatalf("browser start = %q", got)
 	}
