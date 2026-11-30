@@ -50,13 +50,9 @@ On Windows, in PowerShell:
 irm https://github.com/asakin/agent-pane/releases/latest/download/install.ps1 | iex
 ```
 
-Then add the extension to your browser:
+Then add [Agent Pane from the Chrome Web Store](https://chromewebstore.google.com/search/Agent%20Pane) and click its icon in the toolbar to open the side panel.
 
-1. Open `chrome://extensions` and turn on **Developer mode**.
-2. Click **Load unpacked** and choose `~/.local/share/agent-pane/extensions/chrome` (on Windows, `%LOCALAPPDATA%\agent-pane\extensions\chrome`). On macOS, **Cmd+Shift+.** shows hidden folders in the file dialog.
-3. Click the Agent Pane icon in the toolbar to open the side panel.
-
-To update, run the install command again, then click the reload button on the Agent Pane card in `chrome://extensions`. [Install and update](docs/install.md) has the details.
+Chrome keeps the extension up to date. To update the program, run the install command again; the side panel shows that command when the program is older than the extension. [Install and update](docs/install.md) has the details.
 
 ## Getting started
 
