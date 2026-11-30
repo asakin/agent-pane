@@ -40,8 +40,9 @@ export default defineConfig({
         name: "Agent Pane",
         description: "All your terminal coding agents, in a real terminal in Chrome's side panel.",
         version: manifestVersion(),
-        // Page code runs only via scripting.executeScript from an extension
-        // action. No content_scripts and no externally_connectable (AGENTS.md).
+        // Page code runs only through scripting.executeScript after an
+        // extension action, so there are no content_scripts and no
+        // externally_connectable.
         action: { default_title: "Agent Pane" },
         permissions: [
             "nativeMessaging",
