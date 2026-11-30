@@ -15,7 +15,7 @@ When the pane tabs do not fit, they narrow, then the strip scrolls sideways, and
 
 ### Split view
 
-The **Split horizontally** button shows two pane tabs at once, one above the other, each with its own tab bar. Choose a tab above either terminal to show it there; choosing the tab already visible in the other view swaps the two. Click into a view to focus it. Typing, paste, **Send tab**, **Teach agent** and the Chrome tab lock act on the focused view, which is marked at its left edge. Drag the line between the views, or focus it and press Up, Down, Page Up, Page Down, Home or End, to share the height. The same button returns to a single view, and the other pane tab keeps running.
+The **Split horizontally** button shows two pane tabs at once, one above the other, each with its own tab bar. Choose a tab above either terminal to show it there; choosing the tab already visible in the other view swaps the two. Click into a view to focus it. Typing, paste, **Send tab**, **Teach agent** and the Chrome tab lock act on the focused view, which is marked at its left edge. When both pane tabs are Durable, the split and divider position return with the restored layout. Drag the line between the views, or focus it and press Up, Down, Page Up, Page Down, Home or End, to share the height. The same button returns to a single view, and the other pane tab keeps running.
 
 ### When Chrome closes
 
@@ -120,6 +120,8 @@ Copy, paste and interrupt follow the platform's terminals:
 | macOS | Cmd+C | Cmd+V | Ctrl+C |
 | Windows | Ctrl+C with text selected, Ctrl+Shift+C | Ctrl+V, Ctrl+Shift+V | Ctrl+C with nothing selected |
 | Linux | Ctrl+Shift+C | Ctrl+Shift+V | Ctrl+C |
+
+On macOS, Cmd+V also attaches a clipboard image in Codex and Claude Code, including when started from a shell pane.
 
 On Windows, copying with Ctrl+C clears the selection, so pressing it again interrupts. When a program such as an agent's full-screen view takes the mouse, hold Option (macOS) or Shift while dragging to select text.
 

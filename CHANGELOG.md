@@ -4,8 +4,14 @@ Notable changes to Agent Pane, newest first. The format follows [Keep a Changelo
 
 ## [0.5.0] - Unreleased
 
+### Fixed
+
+- Restore horizontal splits and their divider positions with Durable pane tabs.
+- On macOS, Cmd+C uses the terminal’s native copy event, and Cmd+V forwards image pastes to programs started from a shell pane.
+
 ### Added
 
+- On macOS, Cmd+V pastes clipboard images into Codex and Claude Code pane tabs.
 - A real terminal in Chrome's side panel that starts the coding agents on your `PATH` (Claude Code, Codex, Pi, OpenCode, Goose, or your own agent definitions) or a shell, with pane tabs for each Chrome window.
 - Agents read the Chrome tab beside them with `agent-pane page`, once you allow it. **Send tab** pastes the page into the prompt as Markdown. Blocked domains are never read.
 - Durable pane tabs run in the bundled herdr-core and keep running when Chrome quits or crashes, the extension reloads or Agent Pane updates. After Chrome starts again, each window's pane tabs come back as a group, in their order and with their names.

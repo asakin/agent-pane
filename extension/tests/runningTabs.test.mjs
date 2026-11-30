@@ -98,6 +98,19 @@ test("offered pane tabs are grouped by space, each in its order", () => {
     assert.deepEqual(byPosition([inSpace("q", "s", 2), inSpace("p", "s", 0), durable("n")]).map((s) => s.id), ["p", "q", "n"]);
 });
 
+test("reload and reopening a space restore both views, focus and divider", async () => {
+    const listed = [
+        inSpace("a", "sp", 0, { splitSlot: "bottom", splitRatio: 0.37, active: true }),
+        inSpace("b", "sp", 1, { splitSlot: "top", splitRatio: 0.37 }),
+    ].map(s => ({ ...s, window: "4@old" }));
+    const expected = { top: "b", bottom: "a", ratio: 0.37 };
+    const restored = await restoreAtStart(null, listed, "4@old", "old", exists());
+    assert.deepEqual(restored.split, expected);
+    assert.equal(restored.activeId, "a");
+    assert.deepEqual((await openSpace(groupSpaces(listed)[0], "new", exists())).split, expected);
+    assert.equal((await restoreAtStart(null, listed.slice(0, 1), "4@old", "old", exists())).split, undefined);
+});
+
 test("restoring a space opens its pane tabs in order with the same one active, locks only within one Chrome run", async () => {
     const space = groupSpaces([
         inSpace("a", "sp-1", 0, { lockedTab: 11 }),

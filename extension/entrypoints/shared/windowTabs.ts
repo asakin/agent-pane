@@ -137,7 +137,7 @@ export async function reportLayout(window: string, state: WindowTabState, space?
         jsonrpc: "2.0",
         id: crypto.randomUUID(),
         method: "tty.layout",
-        params: layoutParams(window, state.tabs, state.activeId, space),
+        params: layoutParams(window, state.tabs, state.activeId, space, state.split),
     });
     if (resp && "error" in resp) {
         throw errorFromResponse(resp);

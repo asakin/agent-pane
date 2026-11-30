@@ -2,7 +2,7 @@ import { applyInterfaceTheme } from "./interfaceTheme";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebLinksAddon } from "@xterm/addon-web-links";
-import { bindKeySequences } from "./terminalKeys";
+import { bindImagePaste, bindKeySequences } from "./terminalKeys";
 import type {
     RequestConfigGet,
     RequestConfigSet,
@@ -626,6 +626,7 @@ async function main() {
             resize: createResizeSender(sendResize),
             error: null,
         };
+        bindImagePaste(terminal);
         terminal.onResize((size) => {
             if (!view.tty) {
                 return;
@@ -959,6 +960,10 @@ async function main() {
         const fresh = opened.tabs.filter((tab) => !hasTab(tab.id));
         if (state && fresh.length > 0) {
             state = { ...state, tabs: [...state.tabs, ...fresh] };
+            if (opened.split) {
+                state = { ...state, split: opened.split, activeId: opened.activeId };
+                splitRatio = opened.split.ratio;
+            }
             await saveState(state, space.id);
             refreshStrip();
         }
@@ -1503,10 +1508,9 @@ async function main() {
         state = { ...state, split: { ...state.split, ratio: splitRatio } };
         layoutViews();
     }
-    // Only the panel's own record holds the divider's place.
     const saveRatio = () => {
         if (state) {
-            void saveWindowState(windowId, state);
+            void saveState(state);
         }
     };
     divider.addEventListener("pointerdown", (e) => {
@@ -1638,6 +1642,7 @@ async function runSingleTerminal(
     terminal.loadAddon(fitAddon);
     terminal.loadAddon(new WebLinksAddon());
     terminal.open(anchor);
+    bindImagePaste(terminal);
 
     terminal.onResize((size) => {
         if (!activeTtyId) {

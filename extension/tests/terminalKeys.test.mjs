@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bindKeySequences } from "../entrypoints/shared/terminalKeys.ts";
+import { bindImagePaste, bindKeySequences } from "../entrypoints/shared/terminalKeys.ts";
 
 const MAC = "MacIntel";
 const WINDOWS = "Win32";
@@ -90,7 +90,7 @@ test("ordinary input, clipboard keys, extra modifiers and IME stay with xterm", 
     const h = harness(MAC);
     for (const [key, modifiers] of [
         ["Enter", {}], ["Backspace", {}], ["a", {}],
-        ["c", { metaKey: true }], ["c", { ctrlKey: true }],
+        ["c", { ctrlKey: true }],
         ["Enter", { ctrlKey: true, shiftKey: true }], ["Enter", { altKey: true }],
         ["ArrowLeft", { metaKey: true, shiftKey: true }],
         ["Enter", { shiftKey: true, isComposing: true }],
@@ -123,14 +123,14 @@ function press(platform, key, modifiers, selected) {
 }
 
 const toProgram = { passThrough: true, prevented: false, copied: [], sent: [] };
-const toPaste = { passThrough: false, prevented: false, copied: [], sent: [] };
+const toBrowser = { passThrough: false, prevented: false, copied: [], sent: [] };
 const copiedSelection = { passThrough: false, prevented: true, copied: ["selected text"], sent: [] };
 const swallowed = { passThrough: false, prevented: true, copied: [], sent: [] };
 
 test("macOS: Cmd+C copies the selection, Cmd+V pastes, Ctrl+C always reaches the program", () => {
-    assert.deepEqual(press(MAC, "c", { metaKey: true }, true), copiedSelection);
-    assert.deepEqual(press(MAC, "c", { metaKey: true }, false), toProgram);
-    assert.deepEqual(press(MAC, "v", { metaKey: true }, false), toPaste);
+    assert.deepEqual(press(MAC, "c", { metaKey: true }, true), toBrowser);
+    assert.deepEqual(press(MAC, "c", { metaKey: true }, false), toBrowser);
+    assert.deepEqual(press(MAC, "v", { metaKey: true }, false), toBrowser);
     assert.deepEqual(press(MAC, "c", { ctrlKey: true }, true), toProgram);
     assert.deepEqual(press(MAC, "c", { ctrlKey: true }, false), toProgram);
     assert.deepEqual(press(MAC, "v", { ctrlKey: true }, false), toProgram);
@@ -139,10 +139,10 @@ test("macOS: Cmd+C copies the selection, Cmd+V pastes, Ctrl+C always reaches the
 test("Windows: Ctrl+C copies a selection and interrupts otherwise; Ctrl+V and Ctrl+Shift+C/V work", () => {
     assert.deepEqual(press(WINDOWS, "c", { ctrlKey: true }, true), copiedSelection);
     assert.deepEqual(press(WINDOWS, "c", { ctrlKey: true }, false), toProgram);
-    assert.deepEqual(press(WINDOWS, "v", { ctrlKey: true }, false), toPaste);
+    assert.deepEqual(press(WINDOWS, "v", { ctrlKey: true }, false), toBrowser);
     assert.deepEqual(press(WINDOWS, "C", { ctrlKey: true, shiftKey: true }, true), copiedSelection);
     assert.deepEqual(press(WINDOWS, "C", { ctrlKey: true, shiftKey: true }, false), swallowed);
-    assert.deepEqual(press(WINDOWS, "V", { ctrlKey: true, shiftKey: true }, false), toPaste);
+    assert.deepEqual(press(WINDOWS, "V", { ctrlKey: true, shiftKey: true }, false), toBrowser);
 });
 
 test("Windows: copying with Ctrl+C clears the selection, so the next Ctrl+C interrupts", async () => {
@@ -226,16 +226,39 @@ test("Cmd+C and Ctrl+Shift+C keep the selection, as their terminals do", async (
 test("Linux: Ctrl+Shift+C/V copy and paste; Ctrl+C and Ctrl+V reach the program", () => {
     assert.deepEqual(press(LINUX, "C", { ctrlKey: true, shiftKey: true }, true), copiedSelection);
     assert.deepEqual(press(LINUX, "C", { ctrlKey: true, shiftKey: true }, false), swallowed);
-    assert.deepEqual(press(LINUX, "V", { ctrlKey: true, shiftKey: true }, false), toPaste);
+    assert.deepEqual(press(LINUX, "V", { ctrlKey: true, shiftKey: true }, false), toBrowser);
     assert.deepEqual(press(LINUX, "c", { ctrlKey: true }, true), toProgram);
     assert.deepEqual(press(LINUX, "c", { ctrlKey: true }, false), toProgram);
     assert.deepEqual(press(LINUX, "v", { ctrlKey: true }, false), toProgram);
 });
 
 test("copy keys copy once per press", () => {
-    const h = harness(MAC, "normal", true);
+    const h = harness(LINUX, "normal", true);
     for (const type of ["keydown", "keypress", "keyup"]) {
-        assert.deepEqual(h.key("c", { metaKey: true }, type), { passThrough: false, prevented: true });
+        assert.deepEqual(h.key("c", { ctrlKey: true, shiftKey: true }, type), { passThrough: false, prevented: true });
     }
     assert.deepEqual(h.copied, ["selected text"]);
+});
+
+test("image paste in any Mac terminal sends Ctrl+V and leaves text paste to xterm", () => {
+    for (const platform of [MAC, WINDOWS, LINUX]) {
+        const element = new EventTarget();
+        const sent = [];
+        bindImagePaste({ element, input: data => sent.push(data) }, platform);
+        const image = { kind: "file", type: "image/png" };
+        const text = { kind: "string", type: "text/plain" };
+        for (const items of [[text], [image], [text, image], []]) {
+            const event = new Event("paste", { cancelable: true });
+            event.clipboardData = { items };
+            let reachedXterm = false;
+            const onPaste = () => { reachedXterm = true; };
+            element.addEventListener("paste", onPaste);
+            element.dispatchEvent(event);
+            element.removeEventListener("paste", onPaste);
+            const handled = platform === MAC && items.includes(image);
+            assert.equal(event.defaultPrevented, handled);
+            assert.equal(reachedXterm, !handled);
+            assert.deepEqual(sent.splice(0), handled ? ["\x16"] : []);
+        }
+    }
 });

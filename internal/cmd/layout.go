@@ -50,7 +50,14 @@ type layoutSpace struct {
 	AgentPane layoutSpaceMeta `json:"agentPane"`
 }
 
+type layoutSplit struct {
+	Top    string  `json:"top"`
+	Bottom string  `json:"bottom"`
+	Ratio  float64 `json:"ratio"`
+}
+
 type layoutSpaceMeta struct {
+	Split *layoutSplit `json:"split,omitempty"`
 	// Window is the agent-pane.window value (<browserId>:<windowId>@<runId>)
 	// of the Chrome window the space was last shown in. It stays after that
 	// window closes, which is how a panel knows the space is shown nowhere.
@@ -129,6 +136,8 @@ func newLayoutID(prefix string) string {
 
 // layoutPlace is where tty.list says a Durable pane tab sits in the layout.
 type layoutPlace struct {
+	SplitSlot  string  `json:"splitSlot,omitempty"`
+	SplitRatio float64 `json:"splitRatio,omitempty"`
 	// Space is the space's id; Window the Chrome window it was last shown
 	// in, as the extension names it (windowName), when that was this
 	// browser's.
@@ -171,6 +180,7 @@ func tabName(name string) string {
 // shows, in order, the active one, and, when the panel took a space shown
 // nowhere, that space's id.
 type layoutReport struct {
+	Split  *layoutSplit      `json:"split,omitempty"`
 	Window string            `json:"window"`
 	Tabs   []layoutTabReport `json:"tabs"`
 	Active string            `json:"active"`
@@ -494,6 +504,14 @@ func reconcileSpaces(spaces []layoutSpace, live map[string]layoutSession) []layo
 		if slices.IndexFunc(sp.Tabs, func(t layoutTab) bool { return t.ID == sp.AgentPane.Active }) < 0 {
 			sp.AgentPane.Active = sp.Tabs[0].ID
 		}
+		if s := sp.AgentPane.Split; s != nil {
+			has := func(id string) bool {
+				return slices.ContainsFunc(sp.Tabs, func(t layoutTab) bool { return t.ID == id })
+			}
+			if s.Top == s.Bottom || !has(s.Top) || !has(s.Bottom) || (sp.AgentPane.Active != s.Top && sp.AgentPane.Active != s.Bottom) || s.Ratio <= 0 || s.Ratio >= 1 {
+				sp.AgentPane.Split = nil
+			}
+		}
 		kept = append(kept, sp)
 	}
 	return kept
@@ -571,6 +589,9 @@ func (m *SessionManager) applyLayoutReport(r layoutReport) error {
 	}
 	window := m.windowLabel(r.Window)
 	change := layoutChange{window: window, space: r.Space, tabs: []layoutTab{}}
+	if r.Split != nil {
+		change.split = &layoutSplit{Ratio: r.Split.Ratio}
+	}
 	unsaved := false
 	for _, rt := range r.Tabs {
 		s, ok := m.Get(rt.ID)
@@ -601,6 +622,14 @@ func (m *SessionManager) applyLayoutReport(r layoutReport) error {
 		}
 		tab := publicID("tab", pane.id)
 		change.tabs = append(change.tabs, layoutTab{ID: tab, AgentPane: layoutTabMeta{LockedTab: rt.LockedTab}})
+		if r.Split != nil {
+			if rt.ID == r.Split.Top {
+				change.split.Top = tab
+			}
+			if rt.ID == r.Split.Bottom {
+				change.split.Bottom = tab
+			}
+		}
 		if rt.ID == r.Active {
 			change.active = tab
 		}
@@ -639,6 +668,7 @@ func (m *SessionManager) recordName(id, name string) bool {
 // pane tabs by public id, in order, with their locks, the active one, and
 // the space the window took, if it took one.
 type layoutChange struct {
+	split  *layoutSplit
 	window string
 	space  string
 	tabs   []layoutTab
@@ -680,6 +710,7 @@ func (c layoutChange) apply(spaces []layoutSpace) []layoutSpace {
 	}
 	// Tabs the space had that the panel does not show stay after its own.
 	spaces[target].Tabs = append(slices.Clone(c.tabs), spaces[target].Tabs...)
+	spaces[target].AgentPane.Split = c.split
 	spaces[target].AgentPane.Window = c.window
 	if c.active != "" {
 		spaces[target].AgentPane.Active = c.active
@@ -702,13 +733,25 @@ func (m *SessionManager) layoutPlaces() map[string]layoutPlace {
 			window = w
 		}
 		for i, tab := range sp.Tabs {
-			places[tab.ID] = layoutPlace{
+			place := layoutPlace{
 				Space:     sp.ID,
 				Window:    window,
 				Position:  i,
 				Active:    tab.ID == sp.AgentPane.Active,
 				LockedTab: tab.AgentPane.LockedTab,
 			}
+			if split := sp.AgentPane.Split; split != nil {
+				switch tab.ID {
+				case split.Top:
+					place.SplitSlot = "top"
+				case split.Bottom:
+					place.SplitSlot = "bottom"
+				}
+				if place.SplitSlot != "" {
+					place.SplitRatio = split.Ratio
+				}
+			}
+			places[tab.ID] = place
 		}
 	}
 	return places
