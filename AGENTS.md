@@ -8,7 +8,7 @@ If `AGENTS.local.md` exists at the repository root, read it too. It holds instru
 
 - **Documentation:** Use the [glossary](CONTRIBUTING.md#terminology). Describe current behavior without treating it as a permanent restriction on future features. Keep feature requirements scoped to their implementation issues, and update descriptive docs when behavior changes.
 - **Design proposals:** The changes [CONTRIBUTING.md](CONTRIBUTING.md) names as suited to an RFC (core architecture, protocols, trust boundaries, installer or distribution behavior, product concepts other work builds on) can start as an RFC in [`docs/rfcs/`](docs/rfcs/), written with the [write-rfc skill](tessl-factory/skills/write-rfc/SKILL.md). Other features and fixes need only an issue that says what to build. Implement accepted RFCs in separate focused issues and pull requests. A pull request that completes an accepted RFC also changes the RFC's header: **Status:** becomes `Implemented`, and a line `- **Implemented in:** #<pr>` follows it, listing every pull request that delivered part of it. A pull request's own number exists once it is open, so add it in a commit after opening. Later work that builds on an implemented RFC does not update it.
-- **Working directory:** Run every command below from the repository root (pass `--prefix extension` to `npm`, or `cd extension` first).
+- **Working directory:** Run commands from the repository root (pass `--prefix extension` to `npm`, or `cd extension` first).
 - **Stack:** Go (version in `go.mod`) for the native host and PTY server; TypeScript, WXT, and `@xterm/xterm` 6 in `extension/` (tested with `node --test tests/*.test.mjs`).
 - **Adding a native-messaging RPC method:** define request/response types in `extension/entrypoints/shared/rpc.ts`, forward the method through `sendNative` in `extension/entrypoints/background.ts`, handle it in `internal/cmd/serve.go`, and cover both sides in `extension/tests/nativeRpc.test.mjs` and `internal/cmd/agents_test.go`.
 - **Adding an agent definition:** create `agents/<id>/agent.json` and `icon.svg` (or `icon.png`); copy `agents/pi/agent.json` as a starting point.
@@ -23,31 +23,7 @@ If `AGENTS.local.md` exists at the repository root, read it too. It holds instru
 
 ## Commands
 
-Run both check suites before pushing (matching `.github/workflows/ci.yml`):
-
-### Go backend (from repository root)
-
-```sh
-gofmt -l .
-go vet ./...
-go test -race ./...
-go build ./...
-```
-
-When changing `install.sh`, `install.ps1`, `scripts/place.sh`, `scripts/integrations/`, `scripts/shell/`, `scripts/fetch-herdr-core.sh`, `scripts/herdr-core.lock` or `agent-pane doctor`, also run (it downloads the pinned herdr-core once):
-
-```sh
-sh scripts/install_test.sh
-```
-
-### Extension (from repository root)
-
-```sh
-npm --prefix extension ci
-npm --prefix extension run compile
-npm --prefix extension test
-npm --prefix extension run build
-```
+Run the [checks in CONTRIBUTING.md](CONTRIBUTING.md#checks) before pushing.
 
 ## Map
 
