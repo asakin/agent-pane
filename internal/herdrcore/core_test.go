@@ -32,7 +32,7 @@ func TestRealCore(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(data) })
-	core := Private(data)
+	core := Bundled(data)
 	core.Binary = binary
 	home := filepath.Join(data, "home")
 	if err := os.Mkdir(home, 0o700); err != nil {

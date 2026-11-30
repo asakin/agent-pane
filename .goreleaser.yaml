@@ -76,7 +76,7 @@ archives:
         dst: integrations
       - src: scripts/shell/*
         dst: shell
-      # The private herdr-core and its license and notices.
+      # The bundled herdr-core and its license and notices.
       - src: ".release/herdr-core/{{ .Os }}_{{ .Arch }}/libexec/hc"
         dst: libexec
         strip_parent: true

@@ -370,7 +370,7 @@ func NewSessionManager(port int, logger *slog.Logger) *SessionManager {
 		sessions: make(map[string]*Session),
 		panes:    make(map[string]*paneTab),
 		backend:  ptyBackend{logger: logger},
-		durable:  newCoreBackend(logger, herdrcore.Private(dataDir)),
+		durable:  newCoreBackend(logger, herdrcore.Bundled(dataDir)),
 		registry: newPaneRegistry(paneRegistryPath),
 		port:     port,
 		logger:   logger,

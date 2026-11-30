@@ -11,7 +11,7 @@ import (
 func TestPrivatePathsOnWindows(t *testing.T) {
 	t.Setenv("USERNAME", "Ada L.")
 	data := `C:\Users\ada\AppData\Local\agent-pane`
-	c := Private(data)
+	c := Bundled(data)
 	if c.Binary != data+`\libexec\hc.exe` {
 		t.Fatalf("Binary = %q", c.Binary)
 	}
@@ -23,16 +23,16 @@ func TestPrivatePathsOnWindows(t *testing.T) {
 		t.Fatalf("Socket = %q", c.Socket)
 	}
 	// Windows paths ignore case: one install, one pipe.
-	if again := Private(strings.ToUpper(data) + `\`); again.Socket != c.Socket {
+	if again := Bundled(strings.ToUpper(data) + `\`); again.Socket != c.Socket {
 		t.Fatalf("the same install got pipes %q and %q", c.Socket, again.Socket)
 	}
-	if other := Private(`C:\Users\ada\AppData\Local\other`); other.Socket == c.Socket {
+	if other := Bundled(`C:\Users\ada\AppData\Local\other`); other.Socket == c.Socket {
 		t.Fatalf("two installs share the pipe %q", c.Socket)
 	}
 }
 
 func TestEnvNamesThePipeOnWindows(t *testing.T) {
-	c := Private(`C:\data`)
+	c := Bundled(`C:\data`)
 	got := c.Env([]string{"USERPROFILE=C:\\Users\\u", "HC_SOCKET=\\\\.\\pipe\\herdr-core-u-default.sock"})
 	want := []string{
 		`USERPROFILE=C:\Users\u`,

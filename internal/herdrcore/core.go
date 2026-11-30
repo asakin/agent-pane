@@ -1,5 +1,5 @@
-// Package herdrcore is a client for the private, pinned herdr-core (hc) that
-// Agent Pane bundles. It speaks the core's JSON-RPC protocol on its unix
+// Package herdrcore is a client for the pinned herdr-core (hc) that Agent
+// Pane bundles. It speaks the core's JSON-RPC protocol on its unix
 // socket (a named pipe on Windows), in framed mode, so one connection carries calls and terminal
 // streams.
 //
@@ -25,7 +25,7 @@ const Generation = 1
 // and terminals never mix with a person's own Herdr.
 const Session = "agent-pane"
 
-// Core is one private herdr-core install: the binary and the paths its
+// Core is one bundled herdr-core install: the binary and the paths its
 // session lives in.
 type Core struct {
 	// Binary is the bundled hc, ~/.local/share/agent-pane/libexec/hc
@@ -45,10 +45,10 @@ type Core struct {
 	Socket string
 }
 
-// Private returns the core Agent Pane installs under dataDir
+// Bundled returns the core Agent Pane installs under dataDir
 // (~/.local/share/agent-pane), with its state, config and socket under
 // dataDir/core.
-func Private(dataDir string) Core {
+func Bundled(dataDir string) Core {
 	dir := filepath.Join(dataDir, "core")
 	run := filepath.Join(dir, "run")
 	return Core{

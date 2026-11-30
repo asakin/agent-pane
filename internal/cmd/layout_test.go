@@ -811,7 +811,7 @@ func TestLayoutRealCore(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(data) })
-	core := herdrcore.Private(data)
+	core := herdrcore.Bundled(data)
 	core.Binary = binary
 	t.Cleanup(func() {
 		cmd := exec.Command(core.Binary, "server", "stop")

@@ -1,4 +1,4 @@
-# The herdr-core (hc) build each Agent Pane release ships privately, as
+# The herdr-core (hc) build each Agent Pane release bundles, as
 # libexec/hc in the release archive, with its license and notices in
 # licenses/herdr-core/. scripts/fetch-herdr-core.sh reads this file for release
 # builds and scripts/dev-install.sh; `agent-pane doctor` checks the installed

@@ -61,7 +61,7 @@ type teamCore interface {
 // does not start the core: with no core running there is no Durable pane
 // tab to call from.
 var dialTeamCore = func(ctx context.Context) (teamCore, error) {
-	c, err := herdrcore.Private(dataDir).Dial(ctx)
+	c, err := herdrcore.Bundled(dataDir).Dial(ctx)
 	if err != nil {
 		return nil, errNotDurable
 	}
@@ -71,7 +71,7 @@ var dialTeamCore = func(ctx context.Context) (teamCore, error) {
 // lockTeam takes the lock helper launches hold while they choose a name
 // and start the helper, and returns its release.
 var lockTeam = func(ctx context.Context) (func(), error) {
-	return lockFile(ctx, filepath.Join(herdrcore.Private(dataDir).RunDir, "team.lock"))
+	return lockFile(ctx, filepath.Join(herdrcore.Bundled(dataDir).RunDir, "team.lock"))
 }
 
 // team is one command's view: the calling pane tab's core terminal and the

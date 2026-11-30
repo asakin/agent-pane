@@ -116,7 +116,7 @@ var errCoreMissing = errors.New("the bundled terminal runtime is not installed; 
 // again in Built-in.
 var errCoreUnsure = errors.New("the bundled terminal runtime did not say whether the terminal started")
 
-// coreBackend runs each session in a terminal of the private core, reached
+// coreBackend runs each session in a terminal of the bundled core, reached
 // over one shared connection that is redialled once it drops. The host still
 // owns the session id, pane tab, attach tokens and page socket.
 type coreBackend struct {

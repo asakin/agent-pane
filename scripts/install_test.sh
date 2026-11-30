@@ -171,7 +171,7 @@ done
 grep -q '^ok    integrations' "$tmp/first.out"
 grep -q '^ok    shims' "$tmp/first.out"
 grep -q '^ok    release' "$tmp/first.out"
-# The bundled core is private: in the data folder, never on PATH.
+# The bundled core stays in the data folder, never on PATH.
 cmp "$rel/libexec/hc" "$data/libexec/hc"
 [ -x "$data/libexec/hc" ]
 [ ! -e "$home/.local/bin/hc" ]

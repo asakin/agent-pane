@@ -21,7 +21,7 @@ import (
 
 // The layout document (RFC 0004) records how Durable pane tabs are arranged:
 // one space per Chrome window, one tab per pane tab, in order, with names.
-// It lives in the private core as layoutDocName, in the Herdr app's layout
+// It lives in the bundled core as layoutDocName, in the Herdr app's layout
 // shape with Agent Pane's own fields under agentPane keys, so a side panel
 // can restore whole spaces after Chrome quits, crashes or is killed, and any
 // client of the core can read the arrangement.
