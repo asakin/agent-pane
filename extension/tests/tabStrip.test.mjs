@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parseHTML } from "linkedom";
-import { cleanTabName, dropSlot, MAX_TAB_NAME, moveTab, renderTabList, setTabName } from "../entrypoints/shared/tabStrip.ts";
+import { cleanTabName, dropSlot, MAX_TAB_NAME, moveTab, openTabOverview, renderTabList, setTabName } from "../entrypoints/shared/tabStrip.ts";
 
 const setup = () => {
     const { document } = parseHTML(`<html><body><div id="list"></div></body></html>`);
@@ -301,4 +301,23 @@ test("moving and renaming a pane tab keep the split", () => {
     const split = { ...state("a", "a", "b", "c"), split: { top: "a", bottom: "b", ratio: 0.5 } };
     assert.deepEqual(moveTab(split, "c", 0).split, split.split);
     assert.deepEqual(setTabName(split, "b", "logs").split, split.split);
+});
+
+test("the all-pane-tabs menu lists every pane tab in order and selects the one chosen", () => {
+    const { document, list, selected, handlers } = setup();
+    const tabs = { tabs: [{ id: "a", app: "", name: "RFC004 impl" }, { id: "b", app: "" }, { id: "c", app: "" }], activeId: "b" };
+    renderTabList(list, tabs, new Map([["b", "Local dev"], ["c", "jjui"]]), handlers);
+    const button = list.nextElementSibling;
+    assert.equal(button?.className, "at-tabs__overview-button", "the button sits right after the strip");
+    assert.equal(button.hidden, true, "hidden while every pane tab fits");
+
+    const menu = openTabOverview(list);
+    const items = Array.from(menu.querySelectorAll(".at-tabs__overview-item"));
+    assert.deepEqual(items.map((i) => i.dataset.tabId), ["a", "b", "c"]);
+    assert.deepEqual(items.map((i) => i.textContent), ["RFC004 impl", "Local dev", "jjui"]);
+    assert.ok(items[1].classList.contains("at-tabs__overview-item--active"));
+
+    click(document, items[2]);
+    assert.deepEqual(selected, ["c"]);
+    assert.equal(document.querySelector(".at-tabs__overview"), null, "choosing closes the menu");
 });

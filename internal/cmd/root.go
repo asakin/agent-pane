@@ -84,7 +84,7 @@ func NewCmdRoot(version string) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:          "agent-pane",
 		SilenceUsage: true,
-		Short:        "Claude Code, Codex and Pi in a real terminal, in Chrome's side panel.",
+		Short:        "All your terminal coding agents, in a real terminal in Chrome's side panel.",
 		Version:      version,
 		Args:         cobra.ArbitraryArgs,
 		PersistentPreRunE: func(cmd *cobra.Command, args []string) error {

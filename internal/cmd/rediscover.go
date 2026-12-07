@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"agent-pane/internal/herdrcore"
+	"github.com/asakin/agent-pane/internal/herdrcore"
 )
 
 // Durable pane tabs outlive the host that started them: their

@@ -26,8 +26,8 @@ import (
 	"syscall"
 	"time"
 
-	"agent-pane/internal/herdrcore"
-	"agent-pane/internal/jsonrpc"
+	"github.com/asakin/agent-pane/internal/herdrcore"
+	"github.com/asakin/agent-pane/internal/jsonrpc"
 	"github.com/gorilla/websocket"
 	"github.com/spf13/cobra"
 )
@@ -94,10 +94,9 @@ type Session struct {
 	detached bool
 }
 
-// extensionOrigins are the only origins that may open a PTY WebSocket. Add the
-// Chrome Web Store build's origin here once it has an id.
+// extensionOrigins are the only origins that may open a PTY WebSocket.
 var extensionOrigins = []string{
-	"chrome-extension://eakooboihfgnikdhdldcmoiafgioeglm", // unpacked dev build (manifest key)
+	"chrome-extension://blchfmdecjffchmnnenmmdnefkplkmom", // the manifest key gives store and unpacked builds this ID
 }
 
 // attachToken lets one WebSocket attach to one tty, once. It stays valid until
@@ -370,7 +369,7 @@ func NewSessionManager(port int, logger *slog.Logger) *SessionManager {
 		sessions: make(map[string]*Session),
 		panes:    make(map[string]*paneTab),
 		backend:  ptyBackend{logger: logger},
-		durable:  newCoreBackend(logger, herdrcore.Private(dataDir)),
+		durable:  newCoreBackend(logger, herdrcore.Bundled(dataDir)),
 		registry: newPaneRegistry(paneRegistryPath),
 		port:     port,
 		logger:   logger,
@@ -548,7 +547,7 @@ func (m *SessionManager) Create(label, paneID, agent string, command *terminalCo
 	if !started && err != nil && !errors.Is(err, errCoreUnsure) && time.Since(begun) > createFallbackLimit {
 		// The extension may already have given up on this tty.create; a
 		// Built-in program started now would run with no pane tab to show it.
-		err = fmt.Errorf("the Durable terminal backend took too long and failed: %w", err)
+		err = fmt.Errorf("starting the terminal took too long and failed: %w", err)
 	} else if !started && !errors.Is(err, errCoreUnsure) {
 		pid, err = m.startIn(m.backend, session, agent, command, notice)
 	}
@@ -641,7 +640,7 @@ func (m *SessionManager) startIn(backend terminalBackend, session *Session, agen
 // fallbackNotice tells the person in a Built-in session why it is not
 // running in the Durable backend they chose.
 func fallbackNotice(cause error) []byte {
-	return []byte(fmt.Sprintf("\x1b[33mAgent Pane: the Durable terminal backend could not start this terminal (%s). It runs in the Built-in backend instead.\x1b[0m\r\n", strings.ReplaceAll(cause.Error(), "\n", " ")))
+	return []byte(fmt.Sprintf("\x1b[33mAgent Pane: this pane tab could not be set up to keep running when Chrome quits (%s). It ends when Chrome quits.\x1b[0m\r\n", strings.ReplaceAll(cause.Error(), "\n", " ")))
 }
 
 // Destroy ends a live session. One still starting is not the caller's yet.
@@ -1121,7 +1120,7 @@ func NewMessagingHost(logger *slog.Logger, sessions *SessionManager, version str
 			return nil, fmt.Errorf("failed to unmarshal xterm config params: %w", err)
 		}
 
-		themeBytes, err := themeFs.ReadFile(filepath.Join("themes", terminalThemeName(params.Variant)+".json"))
+		themeBytes, err := themeFs.ReadFile("themes/" + terminalThemeName(params.Variant) + ".json")
 		if err != nil {
 			return nil, fmt.Errorf("failed to read theme file: %w", err)
 		}
@@ -1277,10 +1276,15 @@ func folderPick(stdout []byte, runErr error) (string, error) {
 // terminalThemeName is the theme for the browser's color scheme: themeDark
 // when set and the variant is dark, else theme.
 func terminalThemeName(variant string) string {
-	if darkTheme := cfg().String("themeDark"); variant == "dark" && darkTheme != "" {
-		return darkTheme
+	names, _ := listThemeNames()
+	config := cfg()
+	if dark := config.String("themeDark"); variant == "dark" && dark != legacyThemeDark && slices.Contains(names, dark) {
+		return dark
 	}
-	return cfg().String("theme")
+	if base := config.String("theme"); slices.Contains(names, base) {
+		return base
+	}
+	return "Tomorrow Night"
 }
 
 func listThemeNames() ([]string, error) {

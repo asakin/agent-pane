@@ -8,9 +8,8 @@ import (
 	"os"
 )
 
-// Page reading on Windows needs its own page endpoint and peer check, which
-// is a later change (RFC 0002, Page access). Until then every page path
-// refuses with errPageWindows.
+// Windows has no page endpoint or peer check, so every page path refuses with
+// errPageWindows.
 const errPageWindows = "page reading is not available on Windows yet"
 
 func newPageChannel() (*net.UnixConn, *os.File, error) {

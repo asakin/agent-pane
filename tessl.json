@@ -300,7 +300,13 @@
         "github:issues.labeled"
       ],
       "when": {
-        "event.label.name": "tessl"
+        "event.label.name": "tessl",
+        "event.issue.state": "open",
+        "event.sender.id": {
+          "in": [
+            575070
+          ]
+        }
       },
       "action": {
         "use": "implement",

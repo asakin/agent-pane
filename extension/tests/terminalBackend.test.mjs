@@ -11,10 +11,10 @@ test("the terminal backend is Durable unless Built-in is chosen", () => {
     assert.equal(normalizeTerminalBackend(1), "durable");
 });
 
-test("Options offers Durable first, then Built-in", () => {
+test("Options offers keeping pane tabs running first, then ending them", () => {
     const html = readFileSync(new URL("../entrypoints/options.html", import.meta.url), "utf8");
     const select = html.match(/<select id="terminalBackend"[^>]*>([\s\S]*?)<\/select>/);
     assert.ok(select, "no terminalBackend select");
     const options = [...select[1].matchAll(/<option value="([^"]+)">([^<]+)<\/option>/g)].map((m) => [m[1], m[2]]);
-    assert.deepEqual(options, [["durable", "Durable"], ["builtin", "Built-in"]]);
+    assert.deepEqual(options, [["durable", "Keep pane tabs running"], ["builtin", "End pane tabs"]]);
 });

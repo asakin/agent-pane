@@ -24,6 +24,9 @@ func TestMain(m *testing.M) {
 	}
 	pageSocketDir = dir
 	paneRegistryPath = filepath.Join(dir, "state", "panes.json")
+	// Nor reach an installed Agent Pane: its spawn agent accepts only the
+	// installed binary, so it would refuse these tests' starts.
+	dataDir = filepath.Join(dir, "data")
 	code := m.Run()
 	os.RemoveAll(dir)
 	os.Exit(code)

@@ -1,3 +1,4 @@
+import { iconMarkup } from "./agentIcons.ts";
 import type { WindowTabState } from "./windowTabs.ts";
 import { type PaneStatus, statusMark } from "./paneStatus.ts";
 import { visibleIds } from "./splitView.ts";
@@ -37,6 +38,7 @@ export function dropSlot(boxes: { left: number; width: number }[], x: number): n
     return i < 0 ? boxes.length : i;
 }
 
+const paintedIcons = new WeakMap<HTMLElement, { app: string; source: string }>();
 const listHandlers = new WeakMap<HTMLElement, TabStripHandlers>();
 // The pane tab being dragged in each list, so a drag from elsewhere is ignored.
 const dragging = new WeakMap<HTMLElement, string>();
@@ -105,6 +107,7 @@ export function renderTabList(
     titles: Map<string, string>,
     handlers: TabStripHandlers,
     statuses: Map<string, PaneStatus> = new Map(),
+    icons: ReadonlyMap<string, string> = new Map(),
 ) {
     if (!listHandlers.has(list)) {
         watchDrops(list);
@@ -135,6 +138,15 @@ export function renderTabList(
             + (status?.state === "blocked" && !shown.has(id) ? " at-tabs__tab--attention" : "");
         if (tab.className !== className) {
             tab.className = className;
+        }
+        tab.setAttribute("aria-pressed", String(id === state.activeId));
+        const icon = tab.querySelector<HTMLElement>(".at-tabs__icon")!;
+        const app = entry.app || "";
+        const source = icons.get(app) || "";
+        const painted = paintedIcons.get(icon);
+        if (!painted || painted.app !== app || painted.source !== source) {
+            icon.innerHTML = iconMarkup(source, !app);
+            paintedIcons.set(icon, { app, source });
         }
         const dot = tab.querySelector(".at-tabs__status") as HTMLElement | null;
         if (dot) {
@@ -184,6 +196,132 @@ export function renderTabList(
         rest.remove();
         rest = next;
     }
+    fitTabs(list, state.activeId);
+}
+
+const overviewButtons = new WeakMap<HTMLElement, HTMLButtonElement>();
+const shownActive = new WeakMap<HTMLElement, string>();
+
+/**
+ * Keeps every pane tab reachable when they do not fit: the strip scrolls
+ * sideways (a vertical wheel scrolls it too), a newly active pane tab is
+ * scrolled into sight, and a button after the strip lists them all.
+ */
+function fitTabs(list: HTMLElement, activeId: string) {
+    let button = overviewButtons.get(list);
+    if (!button) {
+        button = createOverviewButton(list);
+        overviewButtons.set(list, button);
+        list.addEventListener("wheel", (e) => {
+            if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                list.scrollLeft += e.deltaY;
+                e.preventDefault();
+            }
+        }, { passive: false });
+        const view = list.ownerDocument.defaultView as (Window & typeof globalThis) | null;
+        if (view && typeof view.ResizeObserver === "function") {
+            new view.ResizeObserver(() => showOverviewWhenCrowded(list)).observe(list);
+        }
+    }
+    if (!button.isConnected && list.parentElement) {
+        list.after(button);
+    }
+    if (shownActive.get(list) !== activeId) {
+        shownActive.set(list, activeId);
+        tabButtons(list).find((tab) => tab.dataset.tabId === activeId)?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    }
+    showOverviewWhenCrowded(list);
+}
+
+function showOverviewWhenCrowded(list: HTMLElement) {
+    const button = overviewButtons.get(list);
+    if (!button) {
+        return;
+    }
+    const crowded = list.scrollWidth > list.clientWidth + 1;
+    button.hidden = !crowded;
+    list.parentElement?.classList.toggle("at-tabs--crowded", crowded);
+}
+
+function createOverviewButton(list: HTMLElement): HTMLButtonElement {
+    const button = list.ownerDocument.createElement("button");
+    button.type = "button";
+    button.className = "at-tabs__overview-button";
+    button.textContent = "⌄";
+    button.title = "All pane tabs";
+    button.setAttribute("aria-label", "All pane tabs");
+    button.setAttribute("aria-haspopup", "menu");
+    button.hidden = true;
+    button.addEventListener("click", () => {
+        openTabOverview(list);
+    });
+    return button;
+}
+
+/**
+ * Opens a menu of every pane tab in the strip, in order, with its status
+ * and full name; choosing one selects it. Returns the menu.
+ */
+export function openTabOverview(list: HTMLElement): HTMLElement {
+    const doc = list.ownerDocument;
+    doc.querySelector(".at-tabs__overview")?.remove();
+    const menu = doc.createElement("div");
+    menu.className = "at-tabs__overview";
+    menu.setAttribute("role", "menu");
+
+    const close = () => {
+        menu.remove();
+        doc.removeEventListener("pointerdown", onOutside, true);
+        doc.removeEventListener("keydown", onKey, true);
+    };
+    const onOutside = (e: Event) => {
+        if (!menu.contains(e.target as Node)) {
+            close();
+        }
+    };
+    const onKey = (e: Event) => {
+        if ((e as KeyboardEvent).key === "Escape") {
+            close();
+        }
+    };
+
+    for (const tab of tabButtons(list)) {
+        const id = tab.dataset.tabId ?? "";
+        const item = doc.createElement("button");
+        item.type = "button";
+        item.className = "at-tabs__overview-item"
+            + (tab.classList.contains("at-tabs__tab--active") ? " at-tabs__overview-item--active" : "");
+        item.setAttribute("role", "menuitem");
+        item.dataset.tabId = id;
+        const dot = tab.querySelector(".at-tabs__status");
+        if (dot && !(dot as HTMLElement).hidden) {
+            item.appendChild(dot.cloneNode(true));
+        }
+        const icon = tab.querySelector(".at-tabs__icon");
+        if (icon) item.appendChild(icon.cloneNode(true));
+        const label = doc.createElement("span");
+        label.className = "at-tabs__overview-label";
+        label.textContent = tab.title || tab.querySelector(".at-tabs__label")?.textContent || id;
+        item.appendChild(label);
+        item.addEventListener("click", () => {
+            close();
+            listHandlers.get(list)?.onSelect(id);
+            tab.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+        });
+        menu.appendChild(item);
+    }
+
+    const anchor = overviewButtons.get(list) ?? list;
+    const r = anchor.getBoundingClientRect?.();
+    if (r) {
+        menu.style.top = `${r.bottom + 4}px`;
+        menu.style.right = `${Math.max(8, (doc.documentElement.clientWidth || 0) - r.right)}px`;
+    }
+    doc.body.appendChild(menu);
+    doc.addEventListener("pointerdown", onOutside, true);
+    doc.addEventListener("keydown", onKey, true);
+    (menu.querySelector(".at-tabs__overview-item--active") as HTMLElement | null)?.focus?.();
+    return menu;
 }
 
 function createTabButton(list: HTMLElement, id: string, handlers: TabStripHandlers): HTMLElement {
@@ -199,6 +337,10 @@ function createTabButton(list: HTMLElement, id: string, handlers: TabStripHandle
     status.setAttribute("role", "img");
     status.hidden = true;
     tab.appendChild(status);
+    const icon = doc.createElement("span");
+    icon.className = "at-tabs__icon at-launcher__icon";
+    icon.setAttribute("aria-hidden", "true");
+    tab.appendChild(icon);
 
     const label = doc.createElement("span");
     label.className = "at-tabs__label";
@@ -214,7 +356,7 @@ function createTabButton(list: HTMLElement, id: string, handlers: TabStripHandle
     });
     tab.appendChild(close);
 
-    tab.addEventListener("click", () => handlers.onSelect(id));
+    tab.addEventListener("click", () => listHandlers.get(list)?.onSelect(id));
 
     tab.addEventListener("dragstart", (e) => {
         dragging.set(list, id);

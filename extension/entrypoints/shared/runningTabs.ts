@@ -1,3 +1,4 @@
+import { clampRatio, DEFAULT_SPLIT_RATIO, type Split } from "./splitView.ts";
 import type { ListedSpace, ListedTTY, RequestLayoutTTY } from "./rpc.ts";
 import { type TabLock, closeMissingLocks } from "./tabLock.ts";
 
@@ -97,6 +98,16 @@ export function groupSpaces(offer: ListedTTY[]): OfferedSpace[] {
     return spaces;
 }
 
+function savedSplit(sessions: ListedTTY[], active: ListedTTY | undefined): { split?: Split } {
+    const space = active && listedSpace(active);
+    if (!space?.splitSlot) return {};
+    const members = sessions.filter(s => listedSpace(s)?.id === space.id);
+    const top = members.find(s => s.space?.splitSlot === "top");
+    const bottom = members.find(s => s.space?.splitSlot === "bottom");
+    if (!top || !bottom || (active !== top && active !== bottom)) return {};
+    return { split: { top: top.id, bottom: bottom.id, ratio: clampRatio(space.splitRatio ?? DEFAULT_SPLIT_RATIO) } };
+}
+
 /** The run id in a window name (`<windowId>@<runId>`), "" without one. */
 export function windowRun(window: string | undefined): string {
     const at = typeof window === "string" ? window.lastIndexOf("@") : -1;
@@ -113,10 +124,10 @@ export async function openSpace(
     space: OfferedSpace,
     runId: string,
     tabExists: (chromeTabId: number) => Promise<boolean>,
-): Promise<{ tabs: SpaceTab[]; activeId: string }> {
+): Promise<{ tabs: SpaceTab[]; activeId: string; split?: Split }> {
     const tabs = await listedTabs(space.tabs, runId, tabExists);
     const active = space.tabs.find((s) => listedSpace(s)?.active === true) ?? space.tabs[0];
-    return { tabs, activeId: active?.id ?? "" };
+    return { tabs, activeId: active?.id ?? "", ...savedSplit(space.tabs, active) };
 }
 
 /**
@@ -140,7 +151,7 @@ export async function restoreAtStart<T extends SpaceTab, S extends { tabs: T[]; 
     }
     const active = ordered.find((s) => listedSpace(s)?.active === true) ?? first;
     const tabs = [...(state?.tabs ?? []), ...(await listedTabs(ordered, runId, tabExists))];
-    return { ...(state ?? {}) as S, tabs, activeId: state?.activeId ?? active.id };
+    return { ...(state ?? {}) as S, tabs, activeId: state?.activeId ?? active.id, ...(!state ? savedSplit(ordered, active) : {}) };
 }
 
 /**
@@ -192,6 +203,7 @@ export function layoutParams(
     tabs: { id: string; lockedTabId?: number; lockedTabClosed?: boolean; name?: string }[],
     activeId: string,
     space?: string,
+    split?: Split,
 ): NonNullable<RequestLayoutTTY["params"]> {
     return {
         window,
@@ -201,6 +213,7 @@ export function layoutParams(
             ...(tab.name ? { name: tab.name } : {}),
         })),
         active: activeId,
+        ...(split ? { split } : {}),
         ...(space ? { space } : {}),
     };
 }
@@ -430,7 +443,7 @@ export function mountRunningTabs(host: HTMLElement, handlers: RunningTabsHandler
         const r = button.getBoundingClientRect?.();
         if (r) {
             menu.style.top = `${r.bottom + 4}px`;
-            menu.style.left = `${Math.max(8, r.left)}px`;
+            menu.style.right = "8px";
         }
         button.setAttribute("aria-expanded", "true");
         doc.addEventListener("pointerdown", onDocPointer, true);

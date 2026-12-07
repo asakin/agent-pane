@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -16,7 +17,7 @@ import (
 	"syscall"
 	"time"
 
-	"agent-pane/internal/herdrcore"
+	"github.com/asakin/agent-pane/internal/herdrcore"
 )
 
 // The Options setting that picks the backend new sessions run in. Durable,
@@ -116,7 +117,7 @@ var errCoreMissing = errors.New("the bundled terminal runtime is not installed; 
 // again in Built-in.
 var errCoreUnsure = errors.New("the bundled terminal runtime did not say whether the terminal started")
 
-// coreBackend runs each session in a terminal of the private core, reached
+// coreBackend runs each session in a terminal of the bundled core, reached
 // over one shared connection that is redialled once it drops. The host still
 // owns the session id, pane tab, attach tokens and page socket.
 type coreBackend struct {
@@ -154,7 +155,11 @@ func newCoreBackend(logger *slog.Logger, core herdrcore.Core) *coreBackend {
 				}
 				return nil, fmt.Errorf("the bundled terminal runtime cannot be read: %w", statErr)
 			}
-			if err := core.StartVia(ctx, base, launchCore); err != nil {
+			start := func(ctx context.Context) error { return core.StartVia(ctx, base, launchCore) }
+			if err := start(ctx); err != nil {
+				return nil, err
+			}
+			if err := replaceStaleCore(ctx, logger, core, base, start); err != nil {
 				return nil, err
 			}
 			c, err := core.Dial(ctx)
@@ -164,6 +169,23 @@ func newCoreBackend(logger *slog.Logger, core herdrcore.Core) *coreBackend {
 			return coreClient{c}, nil
 		},
 	}
+}
+
+// replaceStaleCore stops the running core when its login session is gone
+// (coreSessionLost) and starts a new one with start, so pane tabs run in the
+// current session. Stopping ends the programs still running in the old core;
+// they had already lost the system services the session gave them.
+func replaceStaleCore(ctx context.Context, logger *slog.Logger, core herdrcore.Core, base []string, start func(context.Context) error) error {
+	if !coreSessionLost(ctx, core, base) {
+		return nil
+	}
+	logger.Warn("the bundled terminal runtime outlived its login session; restarting it")
+	stop := exec.CommandContext(ctx, core.Binary, "server", "stop")
+	stop.Env = core.Env(base)
+	if out, err := stop.CombinedOutput(); err != nil {
+		return fmt.Errorf("stop the terminal runtime left from an ended login session: %w: %s", err, strings.TrimSpace(string(out)))
+	}
+	return start(ctx)
 }
 
 // connect returns the open connection, dialling a new one if there is none

@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"os/exec"
 
-	"agent-pane/internal/herdrcore"
+	"github.com/asakin/agent-pane/internal/herdrcore"
 
 	"github.com/spf13/cobra"
 )

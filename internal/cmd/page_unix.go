@@ -16,7 +16,7 @@ import (
 	"syscall"
 	"time"
 
-	"agent-pane/internal/peercred"
+	"github.com/asakin/agent-pane/internal/peercred"
 )
 
 // maxPageRequest bounds one request datagram. macOS refuses unix datagrams

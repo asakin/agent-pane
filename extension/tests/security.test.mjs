@@ -8,11 +8,11 @@ import { build } from "wxt";
 import { isOwnExtensionPage } from "../entrypoints/shared/sender.ts";
 
 const extensionRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
-const ID = "eakooboihfgnikdhdldcmoiafgioeglm";
+const ID = "blchfmdecjffchmnnenmmdnefkplkmom";
 const ORIGIN = `chrome-extension://${ID}/`;
 
 test("the extension's own pages are answered", () => {
-    for (const page of ["sidepanel.html", "options.html", "popup.html", "terminal.html?app=pi"]) {
+    for (const page of ["sidepanel.html", "options.html", "terminal.html?app=pi"]) {
         assert.equal(isOwnExtensionPage({ id: ID, url: ORIGIN + page }, ID, ORIGIN), true, page);
     }
 });

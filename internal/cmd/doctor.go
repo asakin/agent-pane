@@ -43,8 +43,8 @@ type installLayout struct {
 
 const (
 	nativeHostName    = "com.agentpane.native"
-	nativeHostSummary = "Claude Code, Codex and Pi in a real terminal, in Chrome's side panel."
-	extensionOrigin   = "chrome-extension://eakooboihfgnikdhdldcmoiafgioeglm/"
+	nativeHostSummary = "All your terminal coding agents, in a real terminal in Chrome's side panel."
+	extensionOrigin   = "chrome-extension://blchfmdecjffchmnnenmmdnefkplkmom/"
 	spawnAgentLabel   = "com.agentpane.spawn"
 	skillMarker       = ".agent-pane-managed"
 	installCommandURL = "https://github.com/asakin/agent-pane/releases/latest/download/install.sh"
@@ -137,8 +137,8 @@ type browserDir struct {
 
 // browserDirs is the list in scripts/place.sh write_manifests for macOS and
 // Linux; change both. On Windows `agent-pane place` and doctor both use it.
-// Vivaldi and Helium are left out on Windows until the keys they read there
-// are confirmed (RFC 0002, unresolved questions).
+// On Windows it leaves out Vivaldi and Helium, because the registry keys they
+// read native-messaging hosts from are unconfirmed.
 func browserDirs(goos, home, localAppData string) []browserDir {
 	switch goos {
 	case "darwin":

@@ -1,6 +1,6 @@
 # Agent definitions
 
-Each agent definition is a folder. The folder name is the definition's id. See [Terminology](../README.md#terminology).
+Each agent definition is a folder. The folder name is the definition's id. See [Terminology](../CONTRIBUTING.md#terminology).
 
 ```
 agents/<id>/

@@ -9,12 +9,13 @@
     <title>Agent Pane</title>
 </head>
 
-<body>
+<body class="at-pane">
     <div id="tab-strip" class="at-tabs" hidden></div>
     <div id="terminal"></div>
-    <div id="page-approve" class="at-approve" role="alertdialog" hidden></div>
+    <div id="page-approve" class="at-approve" role="alertdialog" aria-labelledby="approve-title" hidden></div>
     <div id="page-notice" class="at-notice" role="status" hidden></div>
     <div id="footer" class="at-footer">
+        <span id="active-backend" class="at-footer__backend" title="Change this in Options, under When Chrome quits"></span>
         <button id="status-bar" type="button" class="at-status" hidden></button>
         <div id="send-tab" hidden></div>
         <div id="teach-agent" hidden></div>

@@ -15,7 +15,7 @@ This RFC proposes one mechanism for every agent definition: an **adapter**, sayi
 
 Today the installer (`write_instructions` in [`scripts/place.sh`](../../scripts/place.sh), `writeInstructions` in [`internal/cmd/place.go`](../../internal/cmd/place.go) on Windows) writes an Agent Pane block into `~/AGENTS.md` and `~/CLAUDE.md`. Those are the person's files, and Agent Pane should not write into them.
 
-An agent in a pane tab also does not know where it is. The skill copies in `~/.agents/skills/` and `~/.claude/skills/` describe the skill, but its description ends "and AGENT_PANE=1 is set", which an agent does not know unless it checks. Today the person fills the gap by hand with **Teach agent**, which types `Run agent-pane --skill and follow what it prints for the rest of this session.` into the pane tab ([README](../../README.md#agent-skill)).
+An agent in a pane tab also does not know where it is. The skill copies in `~/.agents/skills/` and `~/.claude/skills/` describe the skill, but its description ends "and AGENT_PANE=1 is set", which an agent does not know unless it checks. Today the person fills the gap by hand with **Teach agent**, which types `Run agent-pane --skill and follow what it prints for the rest of this session.` into the pane tab ([user guide](../usage.md#agent-skill)).
 
 ### Goals
 

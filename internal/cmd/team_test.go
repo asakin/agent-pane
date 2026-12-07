@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"agent-pane/internal/herdrcore"
+	"github.com/asakin/agent-pane/internal/herdrcore"
 )
 
 // fakeTeamCore is a core holding terminals by address, recording the calls
@@ -220,7 +220,7 @@ func TestTeamRealCore(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(data) })
-	hc := herdrcore.Private(data)
+	hc := herdrcore.Bundled(data)
 	hc.Binary = binary
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()

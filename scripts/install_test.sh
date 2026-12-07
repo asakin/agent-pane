@@ -142,7 +142,7 @@ data="$home/.local/share/agent-pane"
 manifest="$chrome_hosts/com.agentpane.native.json"
 host="$data/native_messaging_host"
 [ -s "$manifest" ]
-grep -F 'chrome-extension://eakooboihfgnikdhdldcmoiafgioeglm/' "$manifest" >/dev/null
+grep -F 'chrome-extension://blchfmdecjffchmnnenmmdnefkplkmom/' "$manifest" >/dev/null
 grep -F "$host" "$manifest" >/dev/null
 if grep -F 'allowed_extensions' "$manifest" >/dev/null; then
 	echo "manifest names a non-Chromium extension" >&2
@@ -171,7 +171,7 @@ done
 grep -q '^ok    integrations' "$tmp/first.out"
 grep -q '^ok    shims' "$tmp/first.out"
 grep -q '^ok    release' "$tmp/first.out"
-# The bundled core is private: in the data folder, never on PATH.
+# The bundled core stays in the data folder, never on PATH.
 cmp "$rel/libexec/hc" "$data/libexec/hc"
 [ -x "$data/libexec/hc" ]
 [ ! -e "$home/.local/bin/hc" ]

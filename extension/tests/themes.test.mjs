@@ -7,8 +7,8 @@ import { quickSettingsView } from "../entrypoints/shared/quickSettings.ts";
 const hostThemes = readdirSync(new URL("../../internal/cmd/themes/", import.meta.url))
     .map((name) => name.replace(/\.json$/, ""));
 
-test("the side panel's Settings offers five dark themes the host has, the default first", () => {
-    assert.equal(THEME_CHOICES.length, 5);
+test("the side panel's Settings offers dark and light themes the host has, the default first", () => {
+    assert.deepEqual(new Set(THEME_CHOICES.map(choice => choice.value)), new Set(hostThemes));
     assert.equal(THEME_CHOICES[0].value, THEME_DEFAULT);
     for (const choice of THEME_CHOICES) {
         assert.ok(hostThemes.includes(choice.value), `${choice.value} is missing from internal/cmd/themes`);
@@ -17,15 +17,12 @@ test("the side panel's Settings offers five dark themes the host has, the defaul
 });
 
 test("themeOptions keeps a config.json theme outside the list and drops ones the host lacks", () => {
-    const options = themeOptions(hostThemes, "Tomorrow");
-    assert.equal(options.length, 6);
-    assert.deepEqual(options.at(-1), { value: "Tomorrow", label: "Tomorrow" });
     assert.deepEqual(themeOptions(hostThemes, "No Such Theme"), [...THEME_CHOICES]);
-    assert.deepEqual(themeOptions(["Dracula"], undefined), [{ value: "Dracula", label: "Dracula" }]);
+    assert.deepEqual(themeOptions(["Dracula"], "Dracula"), [{ value: "Dracula", label: "Dracula" }]);
     assert.deepEqual(themeOptions([], undefined), [{ value: THEME_DEFAULT, label: THEME_DEFAULT }]);
 });
 
-test("Options lists every theme the host has, A to Z, with the five under their short names", () => {
+test("Options lists every theme the host has, A to Z, using the quick picker labels", () => {
     const options = allThemeOptions(hostThemes, "Dracula");
     assert.equal(options.length, hostThemes.length);
     assert.deepEqual(new Set(options.map((o) => o.value)), new Set(hostThemes));
@@ -36,10 +33,9 @@ test("Options lists every theme the host has, A to Z, with the five under their 
     }
 });
 
-test("allThemeOptions keeps a config.json theme the host lacks", () => {
+test("Options offers only installed themes", () => {
     assert.deepEqual(allThemeOptions(["Dracula"], "Mine"), [
         { value: "Dracula", label: "Dracula" },
-        { value: "Mine", label: "Mine" },
     ]);
     assert.deepEqual(allThemeOptions([], undefined), [{ value: THEME_DEFAULT, label: THEME_DEFAULT }]);
 });
@@ -56,13 +52,13 @@ test("the side panel's Settings shows the config.json values Options edits", () 
         config: { theme: "nord", themeDark: "Dracula", agentMenuAlphabetical: true },
         themes: hostThemes,
     });
-    assert.equal(view.theme, "nord");
+    assert.equal(view.theme, THEME_DEFAULT);
     assert.equal(view.darkTheme, "Dracula");
     assert.equal(view.alphabetical, true);
     assert.deepEqual(view.themes, [...THEME_CHOICES]);
 
     const custom = quickSettingsView({ config: { theme: "Tomorrow" }, themes: hostThemes });
-    assert.deepEqual(custom.themes.at(-1), { value: "Tomorrow", label: "Tomorrow" });
+    assert.equal(custom.theme, "Tomorrow");
     assert.equal(custom.alphabetical, false);
 
     assert.equal(quickSettingsView({ config: {}, themes: hostThemes }).theme, THEME_DEFAULT);

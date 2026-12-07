@@ -9,7 +9,7 @@ import (
 )
 
 func TestPrivatePaths(t *testing.T) {
-	c := Private("/home/u/.local/share/agent-pane")
+	c := Bundled("/home/u/.local/share/agent-pane")
 	want := Core{
 		Binary:    "/home/u/.local/share/agent-pane/libexec/hc",
 		StateDir:  "/home/u/.local/share/agent-pane/core/state",
@@ -23,7 +23,7 @@ func TestPrivatePaths(t *testing.T) {
 }
 
 func TestEnvReplacesTheUsersCore(t *testing.T) {
-	c := Private("/data")
+	c := Bundled("/data")
 	got := c.Env([]string{
 		"HOME=/home/u",
 		"PATH=/usr/bin",

@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"agent-pane/internal/herdrcore"
+	"github.com/asakin/agent-pane/internal/herdrcore"
 )
 
 func newLayoutHarness(t *testing.T, core *fakeCore, browser string) *nativeHarness {
@@ -163,7 +163,7 @@ func TestLayoutSpacesAreRestoredAfterChromeRestarts(t *testing.T) {
 	a := first.create(t, shell("7@r1"))
 	b := first.create(t, shell("7@r1"))
 	c := first.create(t, shell("8@r1"))
-	first.layoutCall(t, map[string]any{"window": "7@r1", "active": a.ID, "tabs": []map[string]any{{"id": b.ID}, {"id": a.ID, "lockedTab": 12}}})
+	first.layoutCall(t, map[string]any{"window": "7@r1", "active": a.ID, "split": map[string]any{"top": b.ID, "bottom": a.ID, "ratio": 0.37}, "tabs": []map[string]any{{"id": b.ID}, {"id": a.ID, "lockedTab": 12}}})
 
 	h := restartHost(t, first, core, "b1")
 	items := h.listFacts(t)
@@ -178,11 +178,11 @@ func TestLayoutSpacesAreRestoredAfterChromeRestarts(t *testing.T) {
 		spaces[item.ID] = item.Space.Space
 		switch item.ID {
 		case a.ID:
-			if item.Space.Position != 1 || !item.Space.Active || item.Space.Window != "7@r1" || item.Space.LockedTab == nil || *item.Space.LockedTab != 12 {
+			if item.Space.SplitSlot != "bottom" || item.Space.SplitRatio != 0.37 || item.Space.Position != 1 || !item.Space.Active || item.Space.Window != "7@r1" || item.Space.LockedTab == nil || *item.Space.LockedTab != 12 {
 				t.Fatalf("a %+v", item.Space)
 			}
 		case b.ID:
-			if item.Space.Position != 0 || item.Space.Active {
+			if item.Space.SplitSlot != "top" || item.Space.SplitRatio != 0.37 || item.Space.Position != 0 || item.Space.Active {
 				t.Fatalf("b %+v", item.Space)
 			}
 		case c.ID:
@@ -208,7 +208,7 @@ func TestLayoutSpacesAreRestoredAfterChromeRestarts(t *testing.T) {
 		t.Fatalf("spaces %+v", doc.Spaces)
 	}
 	took := spaceFor(t, doc, "b1:3@r2")
-	if took.ID != spaces[a.ID] || !sameIDs(tabIDs(took), []string{tabOf(b), tabOf(a)}) || took.AgentPane.Active != tabOf(a) || took.Tabs[1].AgentPane.LockedTab != nil {
+	if took.AgentPane.Split != nil || took.ID != spaces[a.ID] || !sameIDs(tabIDs(took), []string{tabOf(b), tabOf(a)}) || took.AgentPane.Active != tabOf(a) || took.Tabs[1].AgentPane.LockedTab != nil {
 		t.Fatalf("taken space %+v", took)
 	}
 	for _, item := range h.listFacts(t) {
@@ -811,7 +811,7 @@ func TestLayoutRealCore(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(data) })
-	core := herdrcore.Private(data)
+	core := herdrcore.Bundled(data)
 	core.Binary = binary
 	t.Cleanup(func() {
 		cmd := exec.Command(core.Binary, "server", "stop")

@@ -25,8 +25,8 @@ import (
 	"testing"
 	"time"
 
-	"agent-pane/internal/herdrcore"
-	"agent-pane/internal/jsonrpc"
+	"github.com/asakin/agent-pane/internal/herdrcore"
+	"github.com/asakin/agent-pane/internal/jsonrpc"
 	"github.com/gorilla/websocket"
 )
 
@@ -786,7 +786,7 @@ func TestDurableFallsBackToBuiltinWithANotice(t *testing.T) {
 		t.Fatalf("fallback made %T", s.term)
 	}
 	replay := readFrame(t, dialAttach(t, ep.URL))
-	if !strings.Contains(replay, "Durable terminal backend could not start") || !strings.Contains(replay, errCoreMissing.Error()) {
+	if !strings.Contains(replay, "could not be set up to keep running when Chrome quits") || !strings.Contains(replay, errCoreMissing.Error()) {
 		t.Fatalf("replay %q", replay)
 	}
 }
@@ -1492,7 +1492,7 @@ func TestDurableBackendRealCore(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(data) })
-	core := herdrcore.Private(data)
+	core := herdrcore.Bundled(data)
 	core.Binary = binary
 	t.Cleanup(func() {
 		cmd := exec.Command(core.Binary, "server", "stop")

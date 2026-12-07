@@ -1,5 +1,21 @@
 import type { Terminal } from "@xterm/xterm";
 
+// xterm consumes text paste. For image pastes, terminal programs can read the Mac
+// clipboard themselves when they receive Ctrl+V.
+export function bindImagePaste(terminal: Terminal, platform = navigator.platform) {
+    if (!/Mac/.test(platform)) {
+        return;
+    }
+    terminal.element!.addEventListener("paste", (event) => {
+        const items = Array.from(event.clipboardData?.items ?? []);
+        if (items.some(item => item.kind === "file" && item.type.startsWith("image/"))) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            terminal.input("\x16");
+        }
+    }, true);
+}
+
 // Match VS Code/Cursor's terminal editing sequences, plus modified Enter for agent CLIs.
 // Copy and paste follow the platform's terminals: Terminal and iTerm2 on macOS,
 // Windows Terminal on Windows, GNOME Terminal on Linux.
@@ -62,9 +78,7 @@ export function bindKeySequences(
     // cleared, other keys or modifiers change in between, or Shift is released
     // from Ctrl+Shift+C, so holding a copy key never interrupts.
     let heldCopy: string | undefined;
-    const copyKeys: Record<string, { always: boolean, clear: boolean }> = isMac ? {
-        "Meta+c": { always: false, clear: false },
-    } : isWindows ? {
+    const copyKeys: Record<string, { always: boolean, clear: boolean }> = isMac ? {} : isWindows ? {
         "Ctrl+c": { always: false, clear: true },
         "Ctrl+Shift+c": { always: true, clear: false },
     } : {
@@ -84,7 +98,8 @@ export function bindKeySequences(
             ? event.code : event.key.length === 1 ? event.key.toLowerCase() : event.key;
         const combo = (event.ctrlKey ? "Ctrl+" : "") + (event.altKey ? "Alt+" : "")
             + (event.shiftKey ? "Shift+" : "") + (event.metaKey ? "Meta+" : "") + key;
-        if (pasteKeys.has(combo)) {
+        // Chrome dispatches a trusted copy event; xterm writes its selection to event.clipboardData.
+        if ((isMac && combo === "Meta+c") || pasteKeys.has(combo)) {
             return false;
         }
         const copyKey = copyKeys[combo];

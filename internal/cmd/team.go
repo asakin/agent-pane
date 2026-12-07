@@ -17,7 +17,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"agent-pane/internal/herdrcore"
+	"github.com/asakin/agent-pane/internal/herdrcore"
 )
 
 // Teamwork: a program in a Durable pane tab starts helpers in the
@@ -41,7 +41,7 @@ const envCoreTerminal = "HC_TERMINAL_ID"
 // two minutes coding agents' command tools commonly allow.
 const teamWaitTimeout = 90 * time.Second
 
-var errNotDurable = errors.New("helpers need a pane tab on the Durable terminal backend; choose it in Options under Terminal backend and open a new pane tab")
+var errNotDurable = errors.New("helpers need a pane tab that keeps running when Chrome quits; in Options, set When Chrome quits to Keep pane tabs running, then open a new pane tab")
 
 var helperNamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_.-]{0,31}$`)
 
@@ -61,7 +61,7 @@ type teamCore interface {
 // does not start the core: with no core running there is no Durable pane
 // tab to call from.
 var dialTeamCore = func(ctx context.Context) (teamCore, error) {
-	c, err := herdrcore.Private(dataDir).Dial(ctx)
+	c, err := herdrcore.Bundled(dataDir).Dial(ctx)
 	if err != nil {
 		return nil, errNotDurable
 	}
@@ -71,7 +71,7 @@ var dialTeamCore = func(ctx context.Context) (teamCore, error) {
 // lockTeam takes the lock helper launches hold while they choose a name
 // and start the helper, and returns its release.
 var lockTeam = func(ctx context.Context) (func(), error) {
-	return lockFile(ctx, filepath.Join(herdrcore.Private(dataDir).RunDir, "team.lock"))
+	return lockFile(ctx, filepath.Join(herdrcore.Bundled(dataDir).RunDir, "team.lock"))
 }
 
 // team is one command's view: the calling pane tab's core terminal and the
@@ -375,7 +375,7 @@ const teamHelp = `
 Helpers run in the terminal runtime bundled with Agent Pane, as part of the
 pane tab that started them: they end when its program ends, and only that
 pane tab can address them. Helpers cannot read the page. These commands work
-in pane tabs on the Durable terminal backend.`
+in pane tabs that keep running when Chrome quits, the default.`
 
 func NewCmdLs() *cobra.Command {
 	return &cobra.Command{

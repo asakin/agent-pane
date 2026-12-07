@@ -1,3 +1,5 @@
+import type { Split } from "./splitView";
+
 export type JSONRPCRequest = {
     jsonrpc: string;
     id?: string;
@@ -71,6 +73,7 @@ export type RequestLayoutTTY = JSONRPCRequestBase<"tty.layout", {
     tabs: { id: string; lockedTab?: number; name?: string }[];
     active: string;
     space?: string;
+    split?: Split;
 }>
 
 export type RequestDestroyTTY = JSONRPCRequestBase<"tty.destroy", {
@@ -170,6 +173,8 @@ export type ListedSpace = {
     /** The Chrome window the space was last shown in (windowName), when it was this browser's. */
     window?: string;
     position: number;
+    splitSlot?: "top" | "bottom";
+    splitRatio?: number;
     /** Set on the tab the space showed last. */
     active?: boolean;
     /** The Chrome tab it was locked to, in the browser run the space's window names. */

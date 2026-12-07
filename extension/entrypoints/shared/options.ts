@@ -1,3 +1,4 @@
+import { applyInterfaceTheme } from "./interfaceTheme";
 import type {
     AgentInfo,
     RequestBrowserStatus,
@@ -41,6 +42,55 @@ const browserRefreshEl = document.getElementById("browserRefresh") as HTMLButton
 
 let loadedConfig: Record<string, unknown> = {};
 let knownAgents: AgentInfo[] = [];
+
+// Only bundle the three colors the preview uses from each shipped host theme.
+const backgrounds = import.meta.glob<string>("../../../internal/cmd/themes/*.json", { eager: true, import: "background" });
+const foregrounds = import.meta.glob<string>("../../../internal/cmd/themes/*.json", { eager: true, import: "foreground" });
+const accents = import.meta.glob<string>("../../../internal/cmd/themes/*.json", { eager: true, import: "green" });
+const swatches = document.getElementById("theme-swatches")!;
+const preview = document.getElementById("theme-preview")!;
+
+const darkScheme = window.matchMedia("(prefers-color-scheme: dark)");
+
+function previewTheme() {
+    const effectiveTheme = (darkScheme.matches && themeDarkEl.value) || themeEl.value;
+    const effectiveKey = `../../../internal/cmd/themes/${effectiveTheme}.json`;
+    applyInterfaceTheme(backgrounds[effectiveKey], foregrounds[effectiveKey]);
+    const key = `../../../internal/cmd/themes/${themeEl.value}.json`;
+    preview.style.backgroundColor = backgrounds[key] ?? "";
+    preview.style.color = foregrounds[key] ?? "";
+    preview.style.setProperty("--sample-accent", accents[key] ?? "currentColor");
+    preview.style.fontSize = `${clampFontSize(fontSizeEl.value)}px`;
+    for (const button of swatches.querySelectorAll("button")) {
+        button.setAttribute("aria-pressed", String(button.value === themeEl.value));
+    }
+}
+
+function renderSwatches() {
+    swatches.replaceChildren();
+    for (const choice of Array.from(themeEl.options)) {
+        const name = choice.value;
+        if (!(`../../../internal/cmd/themes/${name}.json` in backgrounds)) continue;
+        const key = `../../../internal/cmd/themes/${name}.json`;
+        const button = document.createElement("button");
+        button.type = "button";
+        button.value = name;
+        button.textContent = choice.text;
+        button.style.setProperty("--swatch-bg", backgrounds[key] ?? null);
+        button.style.setProperty("--swatch-accent", accents[key] ?? null);
+        button.addEventListener("click", () => {
+            themeEl.value = name;
+            previewTheme();
+        });
+        swatches.append(button);
+    }
+    previewTheme();
+}
+
+themeEl.addEventListener("change", previewTheme);
+themeDarkEl.addEventListener("change", previewTheme);
+darkScheme.addEventListener("change", previewTheme);
+fontSizeEl.addEventListener("input", previewTheme);
 
 function setStatus(message: string, kind: "ok" | "error" | "" = "") {
     statusEl.hidden = !message;
@@ -285,7 +335,7 @@ async function load() {
     configPathEl.textContent = path;
 
     themeEl.replaceChildren();
-    for (const choice of allThemeOptions(themes ?? [], config.theme)) {
+    for (const choice of allThemeOptions(themes ?? [])) {
         const opt = document.createElement("option");
         opt.value = choice.value;
         opt.textContent = choice.label;
@@ -293,7 +343,7 @@ async function load() {
     }
     themeEl.value = typeof config.theme === "string" ? config.theme : THEME_DEFAULT;
     if (!themeEl.value) {
-        themeEl.selectedIndex = 0;
+        themeEl.value = THEME_DEFAULT;
     }
 
     const darkTheme = darkThemeSetting(config);
@@ -301,13 +351,13 @@ async function load() {
     sameAsTheme.value = "";
     sameAsTheme.textContent = "Same as Theme";
     themeDarkEl.replaceChildren(sameAsTheme);
-    for (const choice of allThemeOptions(themes ?? [], darkTheme)) {
+    for (const choice of allThemeOptions(themes ?? [])) {
         const opt = document.createElement("option");
         opt.value = choice.value;
         opt.textContent = choice.label;
         themeDarkEl.appendChild(opt);
     }
-    themeDarkEl.value = darkTheme;
+    themeDarkEl.value = themes?.includes(darkTheme) ? darkTheme : "";
 
     commandEl.value = String(config.command ?? "");
     const args = Array.isArray(config.args) ? (config.args as string[]) : [];
@@ -325,7 +375,8 @@ async function load() {
     renderBlockedDomains(normalizeBlockedDomains(config[BLOCKED_DOMAINS_KEY]));
     blockedInputEl.disabled = false;
     blockedAddEl.disabled = false;
-    setStatus("Loaded.", "ok");
+    renderSwatches();
+    setStatus("");
 }
 
 async function save(event: Event) {

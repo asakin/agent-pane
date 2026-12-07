@@ -80,9 +80,9 @@ func NewCmdStatus() *cobra.Command {
   agent-pane status clear
 
 blocked means a person is needed; --kind says why (permission, question or
-auth). The report goes to this process's terminal. Pane tabs on the Durable
-terminal backend show it in the tab strip; Built-in pane tabs
-ignore it.`,
+auth). The report goes to this process's terminal. Pane tabs that keep
+running when Chrome quits, the default, show it in the tab strip; pane tabs
+set to end with Chrome ignore it.`,
 		Args:         cobra.MinimumNArgs(1),
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, args []string) error {

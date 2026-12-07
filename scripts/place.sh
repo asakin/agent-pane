@@ -37,7 +37,7 @@ host="$data_dir/native_messaging_host"
 # The bundled herdr-core binary. Only Agent Pane runs it: it is never put on
 # PATH or at ~/.local/bin/hc, where a person's own Herdr install lives.
 core="$data_dir/libexec/hc"
-extension_id="eakooboihfgnikdhdldcmoiafgioeglm"
+extension_id="blchfmdecjffchmnnenmmdnefkplkmom"
 skill_marker=".agent-pane-managed"
 # Present from the moment the binary or plist changes until the spawn agent has
 # been restarted on them, so a run cut short in between restarts it next time.
@@ -184,7 +184,7 @@ write_manifest() {
 	if write_if_changed "$path" <<EOF; then
 {
     "name": "com.agentpane.native",
-    "description": "Claude Code, Codex and Pi in a real terminal, in Chrome's side panel.",
+    "description": "All your terminal coding agents, in a real terminal in Chrome's side panel.",
     "type": "stdio",
     "path": "$(json_escape "$host")",
     "allowed_origins": [
@@ -401,5 +401,5 @@ echo "agent-pane: installed $installed"
 # its own note.
 case "${AGENT_PANE_DEV_INSTALL:-}" in
 1) ;;
-*) echo "agent-pane: in Chrome, load the extension once with Load unpacked from ~/.local/share/agent-pane/extensions/chrome (chrome://extensions, Developer mode); after an update, click its reload button" ;;
+*) echo "agent-pane: in Chrome, add Agent Pane from the Chrome Web Store: https://chromewebstore.google.com/detail/agent-pane/blchfmdecjffchmnnenmmdnefkplkmom" ;;
 esac

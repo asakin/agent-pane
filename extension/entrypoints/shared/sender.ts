@@ -9,7 +9,7 @@ export type MessageSenderLike = {
 };
 
 /**
- * True only for this extension's own pages (side panel, options, popup,
+ * True only for this extension's own pages (side panel, options,
  * terminal). A content script or injected page code reports the web page's
  * URL, so it fails the origin check even though it carries the extension id.
  *
