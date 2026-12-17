@@ -13,7 +13,7 @@ To develop locally, follow [Build from source](README.md#build-from-source). The
 Load the extension from `extension/dist/chrome-mv3` rather than the installed copy, so a rebuild needs no install: after a change, run `npm --prefix extension run build`, click the reload button on the Agent Pane card in `chrome://extensions`, and close and reopen the side panel. Changes to the Go program, `agents/` or `skills/` need `scripts/dev-install.sh` again. On macOS that restarts the LaunchAgent, which ends the shells open in pane tabs.
 
 
-Keep each pull request focused, explain the behavior it changes, and describe what you tested. Add regression coverage for behavioral changes.
+Keep each pull request focused, explain the behavior it changes, and describe what you tested. Add regression coverage for behavioral changes. You can also carry it through its [Tessl review](#tessl-review).
 
 Use the [shared terminology](#terminology) in issues, pull requests, and documentation: distinguish pane tabs, Chrome tabs, coding agents, and PTY sessions.
 
@@ -48,6 +48,15 @@ npm --prefix extension run build
 ```
 
 Every pull request and every push to `main` runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml): extension and Go checks on Ubuntu, Go vet and race tests on macOS and Windows, the installer tests on Ubuntu and macOS, the `install.ps1` tests on Windows, and `goreleaser check` with a snapshot build. To run it manually, open **Actions** → **ci** → **Run workflow**.
+
+## Tessl review
+
+Tessl Reviewer reviews a pull request when it opens and again after each push. Following that review through on your own pull request is optional, and works by hand or with any coding agent.
+
+- **See the findings:** the **Tessl Reviewer** review in the pull request conversation has the summary, including findings that have no line of their own. Each other finding is a thread on the changed line. The **Tessl Reviewer** check shows the result for a commit.
+- **Answer each finding:** check it against the code first, because the findings are AI-generated and can be wrong. Then fix it, or reply on its thread to say why it is wrong or why you are leaving it. Resolve a thread once it is settled.
+- **Verify the latest commit:** a review covers the commit it names. After a push, wait for the review of the newest commit and rerun the [checks](#checks) before calling the pull request ready.
+- **Merging:** a maintainer decides whether to merge or close the pull request.
 
 ## Terminology
 
