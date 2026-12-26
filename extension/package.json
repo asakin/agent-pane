@@ -12,10 +12,10 @@
     "postinstall": "wxt prepare"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@types/turndown": "^5.0.6",
     "linkedom": "^0.18.15",
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "wxt": ">=0.21.5 <1"
   },
   "dependencies": {
